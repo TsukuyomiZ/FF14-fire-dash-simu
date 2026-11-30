@@ -1,0 +1,1062 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>伊弗利特 火獄之楔 模擬器</title>
+<style>
+  :root { --acc:#ff8a2a; --acc2:#ffc76a; --ink:#f4ece4; --dim:#b9a999; --panel:rgba(14,11,9,.74); --line:rgba(255,160,80,.28);
+    --tank:#2f6fe0; --heal:#2e9e48; --dps:#e0436a; --bad:#ff5a4a; --good:#6fe08a; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#05090c; color:var(--ink);
+    font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif; }
+  #c { position:fixed; inset:0; width:100vw; height:100vh; display:block; touch-action:none; }
+  button { font:inherit; color:var(--ink); background:rgba(255,255,255,.07); border:1px solid var(--line); border-radius:8px; padding:6px 12px; cursor:pointer; }
+  button:hover { background:rgba(255,160,80,.16); }
+  button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:linear-gradient(#ff9a3a,#e8641a); border-color:#ffb46a; color:#1a0d04; font-weight:700; padding:10px 22px; font-size:16px; }
+  button.primary:hover { filter:brightness(1.1); }
+  button.on { background:rgba(255,138,42,.3); border-color:var(--acc); }
+  input[type=text] { font:inherit; color:var(--ink); background:rgba(0,0,0,.45); border:1px solid var(--line); border-radius:8px; padding:7px 10px; outline:none; }
+  input[type=text]:focus { border-color:var(--acc); }
+  [hidden] { display:none !important; }
+
+  /* ---------- HUD ---------- */
+  #hud > * { position:fixed; z-index:5; }
+  .glass { background:var(--panel); border:1px solid var(--line); border-radius:10px; backdrop-filter:blur(6px); }
+  #tl { top:12px; left:14px; padding:8px 14px; }
+  #clock { font-size:30px; font-weight:800; letter-spacing:1px; font-variant-numeric:tabular-nums; color:var(--acc2); line-height:1.1; }
+  #awk { font-size:13px; color:var(--dim); } #awk b { color:var(--acc2); font-size:15px; }
+  #bossbar { top:12px; left:50%; transform:translateX(-50%); width:min(500px,44vw); text-align:center; pointer-events:none; }
+  #bossbar .bn { font-weight:800; letter-spacing:4px; text-shadow:0 0 10px #ff6a1a, 0 2px 3px #000; font-size:18px; }
+  #bossbar .hp { height:9px; border-radius:5px; background:rgba(0,0,0,.6); border:1px solid rgba(255,120,60,.5); overflow:hidden; margin-top:3px; }
+  #bossbar .hp i { display:block; height:100%; background:linear-gradient(90deg,#b3200f,#ff6a2a); width:100%; }
+  #cast { margin:8px auto 0; width:74%; }
+  #castName { font-size:15px; font-weight:700; color:#ffe2b8; text-shadow:0 1px 3px #000; }
+  #cast .cb { height:11px; border-radius:6px; background:rgba(0,0,0,.65); border:1px solid #ffc76a; overflow:hidden; margin-top:2px; }
+  #castFill { display:block; height:100%; width:0; background:linear-gradient(90deg,#ffb23a,#fff0b0); }
+  #party { top:98px; left:14px; padding:6px; width:214px; font-size:13px; }
+  .prow { display:flex; align-items:center; gap:7px; padding:3px 4px; border-radius:6px; }
+  .prow.me { background:rgba(255,227,106,.13); outline:1px solid rgba(255,227,106,.45); }
+  .badge { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:12px; color:#fff; flex:none; border:1.5px solid rgba(255,255,255,.85); }
+  .tank { background:var(--tank); } .heal { background:var(--heal); } .dps { background:var(--dps); }
+  .prow .nm { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .prow .nm small { color:var(--dim); }
+  .prow .hpb { width:46px; height:6px; background:#000; border-radius:3px; overflow:hidden; flex:none; }
+  .prow .hpb i { display:block; height:100%; background:#6fd66a; width:100%; }
+  .st { font-size:11px; padding:0 5px; border-radius:4px; background:#b0461a; color:#fff; white-space:nowrap; }
+  .st.lock { background:#7a2a8c; } .st.bad { background:#c22; }
+  #right { top:52px; right:14px; width:236px; display:flex; flex-direction:column; gap:8px; }
+  #mm { width:236px; height:236px; display:block; }
+  #obj { padding:10px 12px; font-size:13px; line-height:1.55; }
+  #obj h3 { margin:0 0 4px; font-size:15px; color:var(--acc2); }
+  #obj ol { margin:0; padding-left:19px; } #obj li { margin:2px 0; }
+  #objDyn { margin-top:7px; padding:5px 8px; border-radius:6px; background:rgba(255,138,42,.16); border:1px solid var(--line); font-weight:700; color:#ffe2b8; min-height:30px; }
+  #btns { top:12px; right:14px; display:flex; gap:6px; }
+  #btns button { padding:4px 10px; font-size:13px; }
+  #log { left:50%; bottom:58px; transform:translateX(-50%); width:min(640px,72vw); text-align:center; pointer-events:none; font-size:15px; }
+  #log div { text-shadow:0 0 6px #000,0 1px 2px #000,0 0 2px #000; margin:2px 0; transition:opacity .6s; }
+  #log .bad { color:#ff8a7a; font-weight:700; } #log .good { color:#9af0a8; font-weight:700; } #log .warn { color:#ffd27a; font-weight:700; }
+  #banner { top:23%; left:50%; transform:translateX(-50%); font-size:30px; font-weight:900; text-align:center; pointer-events:none; width:min(900px,90vw);
+    text-shadow:0 0 14px #000,0 2px 4px #000,0 0 3px #000; opacity:0; transition:opacity .35s; }
+  #banner.bad { color:#ff6a5a; } #banner.good { color:#8af0a0; } #banner.info { color:#ffd27a; font-size:24px; }
+  #count { top:38%; left:50%; transform:translate(-50%,-50%); font-size:120px; font-weight:900; color:#fff; text-shadow:0 0 30px #ff6a1a,0 4px 8px #000; pointer-events:none; }
+  #help { bottom:12px; left:14px; font-size:12px; color:var(--dim); text-shadow:0 1px 2px #000; pointer-events:none; }
+  #flash { position:fixed; inset:0; background:radial-gradient(circle,rgba(255,150,60,.55),rgba(255,60,10,.25)); opacity:0; pointer-events:none; z-index:4; transition:opacity .5s; }
+  #joy { bottom:26px; left:26px; width:130px; height:130px; border-radius:50%; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.3); touch-action:none; }
+  #joy i { position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px; border-radius:50%; background:rgba(255,160,80,.55); }
+
+  /* ---------- overlays ---------- */
+  .overlay { position:fixed; inset:0; z-index:20; display:grid; place-items:center; background:radial-gradient(ellipse at center,rgba(5,8,10,.35),rgba(5,8,10,.82)); overflow:auto; padding:16px; }
+  .panel { width:min(760px,100%); background:rgba(16,12,10,.9); border:1px solid var(--line); border-radius:16px; padding:22px 26px; box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 60px rgba(255,90,20,.12); }
+  .panel h1 { margin:0; font-size:30px; letter-spacing:3px; color:#ffd9a8; text-shadow:0 0 18px rgba(255,110,30,.7); }
+  .panel .sub { margin:4px 0 16px; color:var(--dim); font-size:14px; }
+  .row { display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap; }
+  .row label.t { color:var(--dim); font-size:14px; width:44px; }
+  .tabs { display:flex; gap:8px; }
+  .tabs button { padding:8px 16px; }
+  #code { font-size:26px; letter-spacing:6px; color:var(--acc2); font-weight:900; font-family:ui-monospace,Consolas,monospace; user-select:all; }
+  .roles { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:14px 0; }
+  .role { text-align:left; padding:10px 12px; border-radius:12px; display:flex; flex-direction:column; gap:4px; min-height:148px; align-items:stretch; }
+  .role .top { display:flex; align-items:center; gap:8px; font-weight:800; font-size:16px; }
+  .role .top .badge { width:28px; height:28px; font-size:15px; }
+  .role .desc { font-size:12.5px; color:var(--dim); line-height:1.45; flex:1; }
+  .role .who { font-size:13px; font-weight:700; padding:3px 8px; border-radius:6px; background:rgba(255,255,255,.07); text-align:center; }
+  .role.mine { border-color:#ffe36a; background:rgba(255,227,106,.13); box-shadow:0 0 0 1px #ffe36a inset; }
+  .role.mine .who { background:#ffe36a; color:#231a00; }
+  .role.taken { opacity:.7; cursor:not-allowed; } .role.taken .who { background:rgba(120,180,255,.25); }
+  .opts { display:flex; gap:18px; flex-wrap:wrap; font-size:14px; color:var(--dim); margin:8px 0 14px; }
+  .opts label { cursor:pointer; } .opts input { accent-color:var(--acc); }
+  #lobbyMsg { min-height:20px; font-size:14px; color:#ffd27a; margin:10px 0 0; }
+  .foot { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .rrow { display:flex; gap:10px; align-items:flex-start; padding:8px 10px; border-radius:10px; background:rgba(255,255,255,.05); margin:6px 0; }
+  .rrow .badge { width:28px; height:28px; font-size:15px; }
+  .rrow .rn { width:150px; font-weight:700; } .rrow .rn small { display:block; color:var(--dim); font-weight:400; }
+  .rrow .rs { flex:1; font-size:14px; } .rrow .ok { color:var(--good); font-weight:800; } .rrow .ng { color:var(--bad); font-weight:800; }
+  .rrow ul { margin:2px 0 0; padding-left:18px; color:#ffb9ae; }
+  #resTitle { margin:0 0 4px; font-size:28px; } #resTitle.ok { color:var(--good); } #resTitle.ng { color:var(--bad); }
+  @media (max-width:760px) { #party,#obj { display:none; } #right { width:150px; } #mm { width:150px; height:150px; } .roles { grid-template-columns:repeat(2,1fr); } #bossbar { width:60vw; top:50px; } }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="flash"></div>
+
+<div id="hud" hidden>
+  <div id="tl" class="glass"><div id="clock">00:36</div><div id="awk">覺醒 <b>0</b>/4</div></div>
+  <div id="bossbar"><div class="bn">伊弗利特</div><div class="hp"><i id="bossHp"></i></div>
+    <div id="cast" hidden><span id="castName"></span><div class="cb"><i id="castFill"></i></div></div></div>
+  <div id="party" class="glass"></div>
+  <div id="right"><canvas id="mm" class="glass" width="472" height="472"></canvas><div id="obj" class="glass"></div></div>
+  <div id="btns"><button id="bNum" title="顯示火楔擊殺順序編號">編號</button><button id="bHint" title="顯示建議站位">提示</button><button id="bTop" title="切換俯視視角 (V)">俯視</button><button id="bQuit">離開</button></div>
+  <div id="log"></div>
+  <div id="banner"></div>
+  <div id="count"></div>
+  <div id="help">WASD / 方向鍵 移動　滑鼠拖曳 轉視角　滾輪 縮放　V 俯視</div>
+  <div id="joy" hidden><i></i></div>
+</div>
+
+<div id="lobby" class="overlay">
+  <div class="panel">
+    <h1>伊弗利特 · 火獄之楔</h1>
+    <p class="sub">絕神兵 P2 覺醒前（00:36 – 01:10）機制模擬器　·　單人或最多 4 人連線，空位由電腦自動完成機制</p>
+    <div class="row"><label class="t">名稱</label><input type="text" id="nm" maxlength="10" placeholder="你的名字" style="width:160px">
+      <div class="tabs" id="modes"><button data-m="solo" class="on">單人練習</button><button data-m="host">建立房間</button><button data-m="join">加入房間</button></div></div>
+    <div class="row" id="hostBox" hidden><label class="t">房號</label><span id="code">-----</span><button id="copy">複製</button><span style="color:var(--dim);font-size:13px">把房號給朋友，對方選「加入房間」輸入即可</span></div>
+    <div class="row" id="joinBox" hidden><label class="t">房號</label><input type="text" id="joinCode" maxlength="5" placeholder="5 碼房號" style="width:120px;text-transform:uppercase;letter-spacing:3px"><button id="joinBtn">加入</button></div>
+    <div class="roles" id="roles"></div>
+    <div class="opts"><label><input type="checkbox" id="optNum" checked> 顯示火楔編號（擊殺順序）</label><label><input type="checkbox" id="optHint"> 顯示建議站位提示</label></div>
+    <div class="foot"><button id="startBtn" class="primary">開始練習</button><span id="members" style="font-size:13px;color:var(--dim)"></span></div>
+    <p id="lobbyMsg"></p>
+  </div>
+</div>
+
+<div id="results" class="overlay" hidden>
+  <div class="panel">
+    <h2 id="resTitle"></h2><p class="sub" id="resSub"></p>
+    <div id="resRows"></div>
+    <div class="row" style="margin-top:14px"><button id="again" class="primary">再來一次</button><button id="toLobby">回大廳</button><span id="resMsg" style="font-size:13px;color:var(--dim)"></span></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* =====================================================================
+   常數與資料
+   ===================================================================== */
+const ARENA_R = 20, WALL_R = 19.5;
+const ERUPT_R = 8, ERUPT_DELAY = 3;          // 地火噴發：半徑 / 落下後幾秒爆炸
+const SW_R = 15;                              // 灼熱咆哮（熱風）半徑
+const NAIL_R = 1.5, NAIL_DIST = 10, BOSS_R = 2.8, SPEED = 6;
+const T_START = 33, T_BEGIN = 36, T_END = 70; // 以攻略時間軸為準（秒）
+const DROP_T = [51, 53, 55, 57], PULSE_T = [53, 59, 65], KILL_T = [59.5, 61, 64, 66];
+const D2R = Math.PI / 180;
+const FONT = '"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif';
+
+const ROLES = {
+  MT: { job: '騎', name: '騎士', cls: 'tank', label: '坦克' },
+  ST: { job: '戰', name: '戰士', cls: 'tank' },
+  H1: { job: '學', name: '學者', cls: 'heal', label: '治療' },
+  H2: { job: '白', name: '白魔', cls: 'heal' },
+  D1: { job: '龍', name: '龍騎', cls: 'dps' },
+  D2: { job: '忍', name: '忍者', cls: 'dps' },
+  D3: { job: '詩', name: '詩人', cls: 'dps', label: 'D3' },
+  D4: { job: '召', name: '召喚', cls: 'dps', label: 'D4' },
+};
+const ORDER = ['MT', 'ST', 'H1', 'H2', 'D1', 'D2', 'D3', 'D4'];
+const PICK = ['MT', 'H1', 'D3', 'D4'];
+const CLS = { tank: '#2f6fe0', heal: '#2e9e48', dps: '#e0436a' };
+const INIT = { MT: [0, 4.6], ST: [1.4, -3.3], H1: [-0.4, -3.1], H2: [-1.6, -3.9], D1: [0.9, -4.6], D2: [-0.8, -4.8], D3: [0.2, -4.0], D4: [2.1, -4.4] };
+const FOFF = { ST: [1.5, 0.5], H2: [-1.3, 0.9], D1: [0.9, -1.4], D2: [-1.0, -1.2] };   // 跟著坦克走的四人
+const BACK = { H1: [-0.3, 1.7], D3: [1.9, -0.7], D4: [0.1, -2.0] };
+const DESC = {
+  MT: '拉住伊弗利特，站到 火楔3 與 4 之間；之後帶人群回 1 號位避開地火。',
+  H1: '必定被點名「熱風」。遠離所有人，爆到別人就失敗。',
+  D3: '引導 4 次地火噴發：前 2 次蓋住 火楔1，後 2 次蓋住 火楔3。不能炸到人。',
+  D4: '引導 4 次地火噴發：前 2 次蓋住 火楔2，後 2 次蓋住 火楔4。不能炸到人。',
+};
+
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const angDiff = (a, b) => ((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+const angLerp = (a, b, t) => a + angDiff(a, b) * t;
+const polar = (r, bearing) => ({ x: r * Math.sin(bearing * D2R), z: -r * Math.cos(bearing * D2R) });   // 方位角：0=北(A)、順時針
+const fmtT = t => { const s = Math.max(0, Math.floor(t + 1e-6)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const r2 = v => Math.round(v * 100) / 100;
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* 4 個火楔必定 2 正點 + 2 斜點，呈等腰梯形；順時針依序為 4 → 3 → 1 → 2 */
+function makeScenario() {
+  const k = Math.floor(Math.random() * 8), th = 180 + 45 * k, bis = th - 112.5;
+  const f = ['ST', 'H2', 'D1', 'D2'].sort(() => Math.random() - 0.5);
+  return {
+    k, th, bis,
+    nails: [th, th + 135, th - 90, th - 135].map(b => polar(NAIL_DIST, b)),
+    tankSpot: polar(11.5, bis), stackSpot: polar(2, bis),
+    waitSpot: polar(3, th + 67.5), healSpot: polar(17.7, th + 67.5),
+    d3: [polar(16.7, th), polar(12.6, th - 36), polar(16.1, th - 79), polar(15.8, th - 110)],
+    d4: [polar(17.6, th + 128), polar(14, th + 162), polar(15.4, th - 153), polar(15.8, th - 115)],
+    tether: [f[0], f[1]],
+  };
+}
+function inTankZone(scn, p) {
+  const r = Math.hypot(p.x, p.z), b = Math.atan2(p.x, -p.z);
+  return r >= 6.5 && r <= 16.5 && Math.abs(angDiff(scn.bis * D2R, b)) <= 25 * D2R;
+}
+function nailHp(i, t) { if (t < 45) return 1; if (t >= KILL_T[i]) return 0; return Math.max(0.06, 1 - (t - 45) / (KILL_T[i] - 45) * 0.97); }
+
+/* =====================================================================
+   模擬（房主 / 單人端執行，具權威性）
+   ===================================================================== */
+class Sim {
+  constructor(scn, humans, emit) {
+    this.scn = scn; this.humans = humans; this.emit = emit; this.t = T_START;
+    this.players = {};
+    for (const k of ORDER) this.players[k] = { key: k, x: INIT[k][0], z: INIT[k][1], rot: k === 'MT' ? Math.PI : 0, kb: null, mv: false };
+    this.boss = { x: 0, z: 0, rot: 0, vis: 1 };
+    this.cast = null; this.nails = scn.nails.map(n => ({ x: n.x, z: n.z, state: 0, stacks: 0 }));
+    this.aoes = []; this.aid = 1; this.sw = null; this.teth = null; this.aw = 0; this.done = false;
+    this.res = {}; for (const k of ORDER) this.res[k] = { ok: true, reasons: [], codes: {} };
+    this.tl = []; this.ti = 0; this.build();
+  }
+  nm(k) { return this.humans[k] ? `${ROLES[k].name}（${this.humans[k].name}）` : ROLES[k].name; }
+  log(s, c) { this.emit({ type: 'log', s, c }); }
+  fail(k, code, why) {
+    if (!this.humans[k]) return; const r = this.res[k]; if (r.codes[code]) return;
+    r.codes[code] = 1; r.ok = false; r.reasons.push(why); this.emit({ type: 'fail', key: k, who: this.nm(k), why });
+  }
+  at(t, fn) { this.tl.push([t, fn]); }
+  build() {
+    const s = this;
+    s.at(36, () => { s.cast = { n: '火獄之楔', t0: 36, t1: 40 }; s.log('伊弗利特 召喚 火獄之楔'); });
+    s.at(40, () => { s.nails.forEach(n => n.state = 1); s.emit({ type: 'nailup' }); });
+    s.at(41, () => s.log('4 個火獄之楔出現（2 正點 + 2 斜點，等腰梯形）', 'warn'));
+    s.at(45, () => { s.teth = s.scn.tether; s.log(`火獄之鎖：${s.nm(s.teth[0])} 與 ${s.nm(s.teth[1])} 被連線`); });
+    s.at(47, () => { s.cast = { n: '灼熱咆哮', t0: 47, t1: 49 }; });
+    s.at(49, () => {
+      s.sw = { key: 'H1', t0: 49, t1: 65.3 }; s.log(`灼熱咆哮：${s.nm('H1')} 被點名「熱風」— 遠離人群！`, 'warn');
+      s.cast = { n: '地火噴發', t0: 49, t1: 51 };
+    });
+    for (const t of [49, 51, 53]) s.at(t, () => { if (!inTankZone(s.scn, s.players.MT)) s.fail('MT', 'zone', `${fmtT(t)} 判定時沒有站在 火獄之楔3 與 4 之間`); });
+    DROP_T.forEach((t, i) => s.at(t, () => s.drop(i)));
+    PULSE_T.forEach((t, i) => s.at(t, () => s.pulse(i)));
+    KILL_T.forEach((t, i) => s.at(t, () => s.kill(i)));
+    s.at(60.3, () => {
+      for (const [role, idx] of [['D3', [0, 2]], ['D4', [1, 3]]]) for (const i of idx)
+        if (s.nails[i].stacks < 2) s.fail(role, 'cover' + i, `火獄之楔${i + 1} 只被地火覆蓋 ${s.nails[i].stacks} 次（需要 2 次）`);
+    });
+    s.at(65.3, () => { s.sw = null; s.log('熱風消失，治療回人群'); });
+    s.at(66.2, () => { s.teth = null; });
+    s.at(67, () => s.log(s.aw >= 4 ? '伊弗利特 完成覺醒！' : `伊弗利特 覺醒層數只有 ${s.aw}/4 — 覺醒失敗`, s.aw >= 4 ? 'good' : 'bad'));
+    s.at(T_END, () => { s.boss.vis = 0; s.log('伊弗利特 消失，不可選中'); });
+    s.at(T_END + 1, () => {
+      s.done = true;
+      s.emit({ type: 'result', aw: s.aw, rows: PICK.map(k => ({ key: k, human: !!s.humans[k], name: s.humans[k]?.name || '', ok: s.res[k].ok, reasons: s.res[k].reasons })) });
+    });
+    s.tl.sort((a, b) => a[0] - b[0]);
+  }
+  /* 地火噴發：點名離伊弗利特最遠的 2 名非熱風玩家 */
+  drop(i) {
+    const b = this.boss, P = this.players;
+    const c = ORDER.filter(k => !(this.sw && this.sw.key === k)).map(k => ({ k, d: Math.hypot(P[k].x - b.x, P[k].z - b.z) })).sort((a, z) => z.d - a.d);
+    const tg = [c[0].k, c[1].k];
+    for (const k of tg) this.aoes.push({ id: this.aid++, x: r2(P[k].x), z: r2(P[k].z), r: ERUPT_R, t0: this.t, t1: this.t + ERUPT_DELAY, owner: k, n: i });
+    const wrong = tg.filter(k => k !== 'D3' && k !== 'D4').map(k => this.nm(k)).join('、');
+    for (const role of ['D3', 'D4']) if (!tg.includes(role)) {
+      if (this.humans[role]) this.fail(role, 'target', `第 ${i + 1} 次地火沒有點到你 — 你不是離伊弗利特最遠的兩人之一（點到了 ${wrong}）`);
+      else this.fail('MT', 'bosspos', `伊弗利特被拉到錯誤位置，地火點到了 ${wrong}`);
+    }
+    this.emit({ type: 'drop', i, keys: tg });
+  }
+  explode(a) {
+    const P = this.players, vic = ORDER.filter(k => Math.hypot(P[k].x - a.x, P[k].z - a.z) <= a.r);
+    this.nails.forEach((n, i) => { if (n.state === 1 && Math.hypot(n.x - a.x, n.z - a.z) <= a.r + NAIL_R) { n.stacks++; this.emit({ type: 'nailhit', i, n: n.stacks }); } });
+    this.emit({ type: 'boom', x: a.x, z: a.z, r: a.r });
+    const o = a.owner, others = vic.filter(k => k !== o), crowd = [];
+    for (const v of vic) {
+      this.emit({ type: 'hit', key: v, n: 38000 + Math.floor(Math.random() * 6000) });
+      if (v === o) { this.fail(o, 'erself', '被自己的地火噴發炸到（放圈後 3 秒內要離開）'); continue; }
+      this.fail(v, 'erhit', '被地火噴發擊中');
+      if (!this.humans[o] && FOFF[v]) crowd.push(this.nm(v));
+    }
+    if (others.length) { this.fail(o, 'erother', `你的地火噴發炸到了 ${others.map(k => this.nm(k)).join('、')}`); this.log(`地火噴發擊中 ${others.map(k => this.nm(k)).join('、')}`, 'bad'); }
+    if (crowd.length) this.fail('MT', 'crowder', `跟著你的人群（${crowd.join('、')}）被地火噴發擊中`);
+  }
+  /* 熱風：每 6 秒一跳，擊中其他人會擊退 */
+  pulse(i) {
+    if (!this.sw) return; const P = this.players, h = P[this.sw.key], o = this.sw.key;
+    if (i === 0) this.emit({ type: 'mark2', x: r2(h.x), z: r2(h.z) });
+    this.emit({ type: 'swp', x: r2(h.x), z: r2(h.z), r: SW_R, i });
+    const vic = ORDER.filter(k => k !== o && Math.hypot(P[k].x - h.x, P[k].z - h.z) <= SW_R), crowd = [];
+    for (const v of vic) {
+      this.emit({ type: 'hit', key: v, n: 21000 + Math.floor(Math.random() * 4000) });
+      let dx = P[v].x - h.x, dz = P[v].z - h.z, d = Math.hypot(dx, dz) || 1; dx = dx / d * 8; dz = dz / d * 8;
+      if (this.humans[v]) this.emit({ type: 'kb', key: v, dx: r2(dx), dz: r2(dz) }); else P[v].kb = { vx: dx / 0.35, vz: dz / 0.35, t: 0.35 };
+      this.fail(v, 'swhit', '被熱風擊中（離被點名的治療太近）');
+      if (!this.humans[o] && FOFF[v]) crowd.push(this.nm(v));
+    }
+    if (vic.length) { this.fail(o, 'swother', `熱風炸到了 ${vic.map(k => this.nm(k)).join('、')}`); this.log(`熱風擊中 ${vic.map(k => this.nm(k)).join('、')}`, 'bad'); }
+    else this.log(`熱風第 ${i + 1} 跳 — 沒有擊中其他人`, 'good');
+    if (crowd.length) this.fail('MT', 'crowdsw', `跟著你的人群（${crowd.join('、')}）被熱風擊中`);
+  }
+  kill(i) {
+    const n = this.nails[i]; if (n.state !== 1) return; n.state = 2; const ok = n.stacks >= 2; if (ok) this.aw++;
+    this.emit({ type: 'nailkill', i, ok });
+    this.log(ok ? `擊破 火獄之楔${i + 1} — 覺醒層數 ${this.aw}/4` : `擊破 火獄之楔${i + 1}，但它只被地火覆蓋 ${n.stacks} 次，沒有覺醒層數`, ok ? '' : 'bad');
+  }
+  botTarget(k) {
+    const s = this.scn, t = this.t, P = this.players;
+    if (FOFF[k]) return t < 41 ? null : { x: P.MT.x + FOFF[k][0], z: P.MT.z + FOFF[k][1] };
+    const back = o => ({ x: s.stackSpot.x + o[0], z: s.stackSpot.z + o[1] });
+    if (k === 'MT') return t < 42 ? null : t < 55 ? s.tankSpot : s.stackSpot;
+    if (k === 'H1') return t < 41 ? null : t < 49.2 ? s.waitSpot : t < 65.4 ? s.healSpot : back(BACK.H1);
+    const d = k === 'D3' ? s.d3 : s.d4;
+    return t < 44 ? null : t < 51 ? d[0] : t < 53 ? d[1] : t < 55 ? d[2] : t < 57 ? d[3] : back(BACK[k]);
+  }
+  step(dt) {
+    if (this.done) return; this.t += dt; const t = this.t, P = this.players, b = this.boss;
+    while (this.ti < this.tl.length && this.tl[this.ti][0] <= t) this.tl[this.ti++][1]();
+    for (let i = this.aoes.length - 1; i >= 0; i--) if (t >= this.aoes[i].t1) { const a = this.aoes[i]; this.aoes.splice(i, 1); this.explode(a); }
+    if (this.cast && t >= this.cast.t1) this.cast = null;
+    for (const k of ORDER) {
+      const p = P[k];
+      if (this.humans[k]) continue;
+      if (p.kb) { p.x += p.kb.vx * dt; p.z += p.kb.vz * dt; p.kb.t -= dt; if (p.kb.t <= 0) p.kb = null; }
+      else if (t >= T_BEGIN) {
+        const tg = this.botTarget(k); let moved = false;
+        if (tg) {
+          const dx = tg.x - p.x, dz = tg.z - p.z, d = Math.hypot(dx, dz);
+          if (d > (p.mv ? 0.06 : (FOFF[k] ? 0.4 : 0.06))) { const st = Math.min(SPEED * dt, d); p.x += dx / d * st; p.z += dz / d * st; p.rot = Math.atan2(dx, dz); moved = true; }
+        }
+        p.mv = moved;
+        if (!moved) p.rot = angLerp(p.rot, Math.atan2(b.x - p.x, b.z - p.z), Math.min(1, 8 * dt));
+      }
+      const r = Math.hypot(p.x, p.z); if (r > WALL_R) { p.x *= WALL_R / r; p.z *= WALL_R / r; }
+    }
+    const tk = P.MT, dx = tk.x - b.x, dz = tk.z - b.z, d = Math.hypot(dx, dz);
+    if (t >= 41 && b.vis && d > 5.2) { const st = Math.min(4.5 * dt, d - 4.4); b.x += dx / d * st; b.z += dz / d * st; }
+    if (d > 0.5) b.rot = angLerp(b.rot, Math.atan2(dx, dz), Math.min(1, 5 * dt));
+  }
+  snap() {
+    const b = this.boss;
+    return { t: Math.round(this.t * 1000) / 1000, p: ORDER.map(k => { const p = this.players[k]; return [r2(p.x), r2(p.z), r2(p.rot)]; }),
+      b: [r2(b.x), r2(b.z), r2(b.rot), b.vis], c: this.cast, n: this.nails.map(n => [n.state, n.stacks]),
+      a: this.aoes.map(a => [a.id, a.x, a.z, a.r, r2(a.t0), r2(a.t1)]), sw: this.sw, th: this.teth, aw: this.aw };
+  }
+}
+
+/* =====================================================================
+   Three.js 場景
+   ===================================================================== */
+const canvas = $('#c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x0a1d24, 0.0055);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1500);
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+function canvasTex(w, h, draw, repeat) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+  return t;
+}
+const glowTex = canvasTex(128, 128, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
+function veins(g, w, h, n, seed, wMin, wMax) {
+  const R = rng(seed); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.lineCap = 'round'; g.lineJoin = 'round';
+  for (let i = 0; i < n; i++) {
+    let x = R() * w, y = R() * h, a = R() * 6.28; const len = 6 + R() * 14;
+    g.beginPath(); g.moveTo(x, y);
+    for (let j = 0; j < len; j++) { a += (R() - 0.5) * 1.3; x += Math.cos(a) * w * 0.022; y += Math.sin(a) * h * 0.022; g.lineTo(x, y); }
+    g.strokeStyle = `rgba(255,${110 + R() * 70 | 0},${20 + R() * 30 | 0},${0.55 + R() * 0.45})`; g.lineWidth = wMin + R() * (wMax - wMin);
+    g.shadowColor = '#ff5a10'; g.shadowBlur = 8; g.stroke();
+  }
+}
+
+/* ---------- 天空 / 遠景 ---------- */
+{
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, map: canvasTex(16, 512, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#03090d'); gr.addColorStop(0.3, '#06202a'); gr.addColorStop(0.47, '#0f4350'); gr.addColorStop(0.5, '#2a3a36'); gr.addColorStop(0.53, '#24120a'); gr.addColorStop(1, '#050201');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h); }) }));
+  scene.add(sky);
+  const moonDir = new THREE.Vector3(0.42, 0.42, -0.8).normalize();
+  const moon = new THREE.Sprite(new THREE.SpriteMaterial({ fog: false, depthWrite: false, map: canvasTex(256, 256, (g, w) => {
+    let gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,250,225,1)'); gr.addColorStop(0.27, 'rgba(255,246,210,1)'); gr.addColorStop(0.3, 'rgba(210,235,225,.4)'); gr.addColorStop(1, 'rgba(120,200,210,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w); g.fillStyle = 'rgba(190,180,150,.25)'; for (const [x, y, r] of [[110, 110, 12], [140, 128, 8], [122, 144, 6], [138, 104, 5]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }) }));
+  moon.position.copy(moonDir).multiplyScalar(700); moon.scale.set(300, 300, 1); scene.add(moon);
+  scene.add(new THREE.HemisphereLight(0x7fc0d8, 0x3a1808, 1.25));
+  scene.add(new THREE.AmbientLight(0x6a5648, 0.55));
+  const dl = new THREE.DirectionalLight(0xcfe6ff, 1.5); dl.position.copy(moonDir).multiplyScalar(100); scene.add(dl);
+  // 熔岩地表
+  const lava = new THREE.Mesh(new THREE.CircleGeometry(420, 48), new THREE.MeshBasicMaterial({ fog: true, map: canvasTex(512, 512, (g, w) => {
+    g.fillStyle = '#0b0503'; g.fillRect(0, 0, w, w); const R = rng(7);
+    for (let i = 0; i < 90; i++) { const x = R() * w, y = R() * w, r = 10 + R() * 46; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(255,${90 + R() * 80 | 0},20,${0.25 + R() * 0.5})`); gr.addColorStop(1, 'rgba(120,20,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w * 0.18); gr.addColorStop(0, 'rgba(255,110,30,.28)'); gr.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); }) }));
+  lava.material.color.set(0xa08878); lava.rotation.x = -Math.PI / 2; lava.position.y = -26; scene.add(lava);
+  // 遠方岩山
+  const R = rng(42), rockMat = new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 1, flatShading: true });
+  for (let i = 0; i < 46; i++) {
+    const a = R() * 6.283, d = 60 + R() * 190, h = 30 + R() * 110, w = 10 + R() * 34;
+    const m = new THREE.Mesh(new THREE.ConeGeometry(w, h, 5 + (R() * 3 | 0), 3), rockMat);
+    m.position.set(Math.cos(a) * d, -26 + h / 2 - 4, Math.sin(a) * d); m.rotation.set((R() - 0.5) * 0.35, R() * 6, (R() - 0.5) * 0.35); scene.add(m);
+  }
+}
+
+/* ---------- 場地 ---------- */
+const mark2 = new THREE.Group();
+{
+  const S = 1024, R = rng(11);
+  const map = canvasTex(S, S, (g) => {
+    const c = S / 2; let gr = g.createRadialGradient(c, c, 0, c, c, c); gr.addColorStop(0, '#4a3d34'); gr.addColorStop(0.7, '#352b25'); gr.addColorStop(1, '#1f1814'); g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '0,0,0' : '255,220,190'},${R() * 0.07})`; const s = 1 + R() * 5; g.fillRect(R() * S, R() * S, s, s); }
+    g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 3;
+    for (const rr of [0.12, 0.3, 0.5, 0.72, 0.9]) { g.beginPath(); g.arc(c, c, c * rr, 0, 7); g.stroke(); }
+    g.lineWidth = 2; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; g.beginPath(); g.moveTo(c + Math.cos(a) * c * 0.3, c + Math.sin(a) * c * 0.3); g.lineTo(c + Math.cos(a) * c * 0.9, c + Math.sin(a) * c * 0.9); g.stroke(); }
+    g.strokeStyle = 'rgba(255,220,180,.08)'; g.lineWidth = 1; for (const rr of [0.125, 0.305, 0.505, 0.725, 0.905]) { g.beginPath(); g.arc(c, c, c * rr, 0, 7); g.stroke(); }
+  });
+  const emis = canvasTex(S, S, (g) => {
+    veins(g, S, S, 30, 5, 1, 3); const c = S / 2;
+    g.shadowBlur = 0; const gr = g.createRadialGradient(c, c, c * 0.93, c, c, c); gr.addColorStop(0, 'rgba(255,90,10,0)'); gr.addColorStop(0.7, 'rgba(255,110,20,.55)'); gr.addColorStop(1, 'rgba(255,170,60,1)'); g.fillStyle = gr; g.fillRect(0, 0, S, S);
+  });
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R, 96), new THREE.MeshStandardMaterial({ map, roughness: 0.92, metalness: 0.05, emissive: 0xffffff, emissiveMap: emis, emissiveIntensity: 0.4 }));
+  floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const side = new THREE.Mesh(new THREE.CylinderGeometry(ARENA_R, ARENA_R - 5, 26, 72, 1, true), new THREE.MeshStandardMaterial({ color: 0x1c1512, roughness: 1, flatShading: true }));
+  side.position.y = -13; scene.add(side);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R, 0.1, 8, 128), new THREE.MeshBasicMaterial({ color: 0xff8a2a })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.04; scene.add(rim);
+
+  function waymark(ch, color, square) {
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.0, square ? 4 : 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; if (square) ring.rotation.z = Math.PI / 4; ring.position.y = 0.035; g.add(ring);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.8, square ? 4 : 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, depthWrite: false }));
+    disc.rotation.x = -Math.PI / 2; if (square) disc.rotation.z = Math.PI / 4; disc.position.y = 0.03; g.add(disc);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, map: canvasTex(96, 96, (c) => { c.font = `900 78px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = color; c.shadowBlur = 14; c.fillStyle = color; c.fillText(ch, 48, 52); c.shadowBlur = 0; c.fillStyle = 'rgba(255,255,255,.8)'; c.fillText(ch, 48, 52); c.globalCompositeOperation = 'source-atop'; c.fillStyle = color; c.globalAlpha = 0.55; c.fillRect(0, 0, 96, 96); }) }));
+    sp.scale.set(1.5, 1.5, 1); sp.position.y = 1.0; g.add(sp);
+    return g;
+  }
+  for (const [ch, col, b] of [['A', '#ff5a5a', 0], ['B', '#ffd23a', 90], ['C', '#4aa8ff', 180], ['D', '#c07aff', 270]]) { const w = waymark(ch, col, false), p = polar(18, b); w.position.set(p.x, 0, p.z); scene.add(w); }
+  const w1 = waymark('1', '#ff5a5a', true); scene.add(w1);
+  mark2.add(waymark('2', '#ffd23a', true)); mark2.visible = false; scene.add(mark2);
+}
+
+/* ---------- 粒子 ---------- */
+const PN = 1400, pPos = new Float32Array(PN * 3), pCol = new Float32Array(PN * 3), pVel = new Float32Array(PN * 3), pLife = new Float32Array(PN), pMax = new Float32Array(PN), pBase = new Float32Array(PN * 3);
+let pNext = 0;
+const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+for (let i = 0; i < PN; i++) pPos[i * 3 + 1] = -999;
+const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.55, map: glowTex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); pts.frustumCulled = false; scene.add(pts);
+let lastFrameAt = performance.now();
+const fxOk = () => performance.now() - lastFrameAt < 300;   // 分頁在背景時不累積特效
+function burst(x, y, z, n, spd, up, col = [1, 0.5, 0.12], life = 1) {
+  if (!fxOk()) return;
+  for (let i = 0; i < n; i++) {
+    const k = pNext; pNext = (pNext + 1) % PN; const a = Math.random() * 6.283, e = Math.random() * 1.2, s = spd * (0.3 + Math.random() * 0.7);
+    pPos[k * 3] = x; pPos[k * 3 + 1] = y; pPos[k * 3 + 2] = z;
+    pVel[k * 3] = Math.cos(a) * Math.cos(e) * s; pVel[k * 3 + 1] = Math.sin(e) * s + up; pVel[k * 3 + 2] = Math.sin(a) * Math.cos(e) * s;
+    pLife[k] = pMax[k] = life * (0.5 + Math.random() * 0.7); pBase[k * 3] = col[0]; pBase[k * 3 + 1] = col[1] * (0.7 + Math.random() * 0.5); pBase[k * 3 + 2] = col[2];
+  }
+}
+function updParticles(dt) {
+  for (let k = 0; k < PN; k++) {
+    if (pLife[k] <= 0) continue; pLife[k] -= dt;
+    if (pLife[k] <= 0) { pPos[k * 3 + 1] = -999; continue; }
+    pPos[k * 3] += pVel[k * 3] * dt; pPos[k * 3 + 1] += pVel[k * 3 + 1] * dt; pPos[k * 3 + 2] += pVel[k * 3 + 2] * dt; pVel[k * 3 + 1] -= 5 * dt;
+    const f = pLife[k] / pMax[k]; pCol[k * 3] = pBase[k * 3] * f; pCol[k * 3 + 1] = pBase[k * 3 + 1] * f; pCol[k * 3 + 2] = pBase[k * 3 + 2] * f;
+  }
+  pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
+}
+// 環境餘燼
+const EN = 320, ePos = new Float32Array(EN * 3), eSpd = new Float32Array(EN);
+for (let i = 0; i < EN; i++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * 42; ePos[i * 3] = Math.cos(a) * d; ePos[i * 3 + 1] = Math.random() * 26 - 4; ePos[i * 3 + 2] = Math.sin(a) * d; eSpd[i] = 0.5 + Math.random() * 1.6; }
+const eGeo = new THREE.BufferGeometry(); eGeo.setAttribute('position', new THREE.BufferAttribute(ePos, 3));
+const embers = new THREE.Points(eGeo, new THREE.PointsMaterial({ size: 0.3, map: glowTex, color: 0xff7a2a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); embers.frustumCulled = false; scene.add(embers);
+
+/* ---------- 特效 ---------- */
+const fx = [];
+function addFx(obj, life, upd) { scene.add(obj); fx.push({ obj, life, t: 0, upd }); }
+function updFx(dt) {
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i]; f.t += dt; const u = f.t / f.life;
+    if (u >= 1) { scene.remove(f.obj); f.obj.traverse(o => { if (o.material) { if (o.material.map && o.userData.ownTex) o.material.map.dispose(); o.material.dispose(); } }); fx.splice(i, 1); } else f.upd(u, f.obj);
+  }
+}
+const flashLights = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xff7a2a, 0, 60, 1.6); scene.add(l); return { l, t: 0, d: 1, i: 0 }; });
+function lightFlash(x, y, z, inten, dur) { if (!fxOk()) return; const f = flashLights.reduce((a, b) => a.t <= b.t ? a : b); f.l.position.set(x, y, z); f.t = f.d = dur; f.i = inten; }
+let shake = 0;
+const flashEl = $('#flash');
+function screenFlash(a) { if (!fxOk()) return; flashEl.style.transition = 'none'; flashEl.style.opacity = a; requestAnimationFrame(() => { flashEl.style.transition = 'opacity .6s'; flashEl.style.opacity = 0; }); }
+const colGrad = canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+const unitCyl = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true); unitCyl.translate(0, 0.5, 0);
+const unitDisc = new THREE.CircleGeometry(1, 64); unitDisc.rotateX(-Math.PI / 2);
+const unitRing = new THREE.RingGeometry(0.86, 1, 96); unitRing.rotateX(-Math.PI / 2);
+function addMat(color, opacity = 1, map = null) { return new THREE.MeshBasicMaterial({ color, map, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); }
+function fxEruption(x, z, r) {
+  if (!fxOk()) return;
+  const g = new THREE.Group(); g.position.set(x, 0.06, z);
+  const col = new THREE.Mesh(unitCyl, addMat(0xff7a1a, 1, colGrad)), col2 = new THREE.Mesh(unitCyl, addMat(0xffd27a, 1, colGrad)), disc = new THREE.Mesh(unitDisc, addMat(0xff6a10, 0.9));
+  g.add(col, col2, disc); disc.scale.set(r, 1, r);
+  addFx(g, 0.9, (u) => { const h = 3 + smooth(u * 3) * 9; col.scale.set(r * 0.97, h, r * 0.97); col2.scale.set(r * 0.6, h * 1.25, r * 0.6); col.material.opacity = (1 - u) * 0.8; col2.material.opacity = (1 - u) * 0.55; disc.material.opacity = (1 - u) * 0.7; });
+  for (let i = 0; i < 5; i++) { const a = Math.random() * 6.283, d = Math.random() * r * 0.8; burst(x + Math.cos(a) * d, 0.3, z + Math.sin(a) * d, 26, 5, 9, [1, 0.5, 0.1], 1.1); }
+  lightFlash(x, 4, z, 900, 0.7);
+  const d = Math.hypot(x - cam.tx, z - cam.tz); shake = Math.max(shake, clamp(1 - d / 30, 0.1, 0.8) * 0.5);
+}
+function fxPulse(x, z, r) {
+  if (!fxOk()) return;
+  const g = new THREE.Group(); g.position.set(x, 0.07, z);
+  const ring = new THREE.Mesh(unitRing, addMat(0xffb04a, 1)), disc = new THREE.Mesh(unitDisc, addMat(0xff7a1a, 0.5)), dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 12, 0, 6.283, 0, 1.5708), addMat(0xff8a2a, 0.3));
+  g.add(ring, disc, dome);
+  addFx(g, 0.85, (u) => { const s = Math.max(0.01, smooth(u / 0.4) * r); ring.scale.set(s, 1, s); disc.scale.set(s, 1, s); dome.scale.set(s, s * 0.35, s); const f = u < 0.4 ? 1 : 1 - (u - 0.4) / 0.6; ring.material.opacity = f; disc.material.opacity = f * 0.26; dome.material.opacity = f * 0.13; });
+  burst(x, 1, z, 90, 16, 2, [1, 0.6, 0.15], 0.8); lightFlash(x, 3, z, 700, 0.6);
+  const d = Math.hypot(x - cam.tx, z - cam.tz); shake = Math.max(shake, clamp(1 - d / 34, 0.08, 0.6) * 0.4);
+}
+function fxDamage(key, n) {
+  const p = view.players[key]; if (!p) return;
+  hp[key] = Math.max(0.08, (hp[key] ?? 1) - (n > 30000 ? 0.62 : 0.38)); if (!fxOk()) return;
+  const tex = canvasTex(256, 72, (g) => { g.font = `900 50px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#3a0500'; g.strokeText(String(n), 128, 38); g.fillStyle = '#ff7a5a'; g.fillText(String(n), 128, 38); });
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false })); sp.userData.ownTex = true; sp.renderOrder = 20; sp.scale.set(3.2, 0.9, 1); sp.position.set(p.x, 3, p.z);
+  addFx(sp, 1.3, (u, o) => { o.position.y = 3 + u * 2.2; o.material.opacity = u < 0.6 ? 1 : 1 - (u - 0.6) / 0.4; });
+}
+
+/* ---------- 伊弗利特 ---------- */
+function taperedTube(points, r0, r1, seg = 44, rad = 10, vRep = 9) {
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), fr = curve.computeFrenetFrames(seg, false);
+  const pos = [], nor = [], uv = [], idx = [];
+  for (let i = 0; i <= seg; i++) {
+    const u = i / seg, p = curve.getPointAt(u), N = fr.normals[i], B = fr.binormals[i], r = r0 + (r1 - r0) * Math.pow(u, 0.85);
+    for (let j = 0; j <= rad; j++) { const a = j / rad * 6.2832, c = Math.cos(a), s = Math.sin(a), nx = c * N.x + s * B.x, ny = c * N.y + s * B.y, nz = c * N.z + s * B.z; pos.push(p.x + r * nx, p.y + r * ny, p.z + r * nz); nor.push(nx, ny, nz); uv.push(j / rad, u * vRep); }
+  }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < rad; j++) { const a = i * (rad + 1) + j, b = a + rad + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
+}
+function buildIfrit() {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const skinEm = canvasTex(512, 512, (g, w, h) => veins(g, w, h, 30, 3, 2.5, 7), [2, 2]);
+  const skinMap = canvasTex(256, 256, (g, w) => { const R = rng(9); g.fillStyle = '#241a15'; g.fillRect(0, 0, w, w); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${R() < 0.6 ? '0,0,0' : '120,80,50'},${R() * 0.25})`; const s = 2 + R() * 9; g.fillRect(R() * w, R() * w, s, s * 0.5); } }, [2, 2]);
+  const skin = new THREE.MeshStandardMaterial({ map: skinMap, roughness: 0.62, metalness: 0.25, emissive: 0xffffff, emissiveMap: skinEm, emissiveIntensity: 1.2 });
+  const hornEm = canvasTex(32, 128, (g, w, h) => { g.fillStyle = '#120a05'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) { const gr = g.createLinearGradient(0, y, 0, y + 20); gr.addColorStop(0, 'rgba(255,120,20,0)'); gr.addColorStop(0.5, 'rgba(255,170,50,1)'); gr.addColorStop(1, 'rgba(255,120,20,0)'); g.fillStyle = gr; g.fillRect(0, y, w, 20); } }, [1, 1]);
+  hornEm.wrapS = hornEm.wrapT = THREE.RepeatWrapping;
+  const hornMat = new THREE.MeshStandardMaterial({ color: 0x2b1a10, roughness: 0.45, metalness: 0.35, emissive: 0xffffff, emissiveMap: hornEm, emissiveIntensity: 1.9 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x120d0a, roughness: 0.7, metalness: 0.3 });
+  const bone = new THREE.MeshStandardMaterial({ color: 0xe8d8b8, roughness: 0.4, emissive: 0x4a2a10, emissiveIntensity: 0.5 });
+  const sph = new THREE.SphereGeometry(1, 22, 16);
+  const blob = (p, s, m = skin, par = body) => { const o = new THREE.Mesh(sph, m); o.position.set(...p); o.scale.set(...s); par.add(o); return o; };
+  const limb = (a, b, ra, rb, m = skin, par = body) => {
+    const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), o = new THREE.Mesh(new THREE.CylinderGeometry(rb, ra, va.distanceTo(vb), 14, 1), m);
+    o.position.copy(va).add(vb).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize()); par.add(o); return o;
+  };
+  const spike = (p, r, h, rx, rz, m = dark, par = body) => { const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), m); o.position.set(...p); o.rotation.set(rx, 0, rz); par.add(o); return o; };
+  // 軀幹
+  blob([0, 2.55, -1.5], [1.35, 1.2, 1.5]); blob([0, 3.05, -0.3], [1.65, 1.45, 1.8]); const chest = blob([0, 3.75, 1.0], [2.15, 1.85, 1.9]);
+  for (const s of [-1, 1]) {
+    blob([s * 2.0, 4.3, 1.1], [1.1, 1.0, 1.1]);
+    limb([s * 2.3, 4.1, 1.2], [s * 3.2, 2.3, 1.9], 0.8, 0.62); blob([s * 3.2, 2.3, 1.9], [0.7, 0.7, 0.7]);
+    limb([s * 3.2, 2.3, 1.9], [s * 2.8, 0.65, 3.0], 0.62, 0.78); blob([s * 2.8, 0.5, 3.15], [0.8, 0.5, 0.85], dark);
+    for (const c of [-0.45, 0, 0.45]) spike([s * 2.8 + c, 0.3, 3.95], 0.16, 0.8, Math.PI / 2 + 0.25, 0, bone);
+    limb([s * 1.0, 2.4, -1.5], [s * 1.75, 1.3, -0.6], 0.85, 0.58); blob([s * 1.75, 1.3, -0.6], [0.62, 0.62, 0.62]);
+    limb([s * 1.75, 1.3, -0.6], [s * 1.55, 0.35, -1.8], 0.52, 0.42); blob([s * 1.55, 0.26, -1.4], [0.62, 0.28, 0.95], dark);
+    spike([s * 2.25, 5.25, 0.9], 0.3, 1.3, -0.3, -s * 0.5); spike([s * 1.5, 5.45, 0.5], 0.26, 1.1, -0.45, -s * 0.25);
+  }
+  for (let i = 0; i < 7; i++) { const u = i / 6; spike([0, lerp(5.55, 3.5, u), lerp(0.7, -2.4, u)], 0.3 - u * 0.1, 1.5 - u * 0.6, -0.55 - u * 0.5, 0); }
+  limb([0, 4.0, 1.9], [0, 3.75, 2.95], 0.95, 0.72);
+  // 頭
+  const head = new THREE.Group(); head.position.set(0, 3.7, 3.2); body.add(head);
+  blob([0, 0, 0], [0.88, 0.76, 0.98], skin, head); blob([0, 0.32, 0.45], [0.8, 0.26, 0.5], dark, head);
+  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.56, 1.6, 7), skin); snout.rotation.x = Math.PI / 2 + 0.28; snout.position.set(0, -0.22, 0.95); head.add(snout);
+  const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.2, 1.1), dark); jaw.position.set(0, -0.72, 0.62); jaw.rotation.x = 0.32; head.add(jaw);
+  for (const s of [-1, 1]) {
+    spike([s * 0.27, -0.52, 1.25], 0.07, 0.42, Math.PI, 0, bone, head); spike([s * 0.33, -0.55, 0.85], 0.06, 0.34, Math.PI, 0, bone, head); spike([s * 0.24, -0.5, 1.02], 0.06, 0.36, 0, 0, bone, head);
+    const eye = new THREE.Mesh(sph, new THREE.MeshBasicMaterial({ color: 0xffc23a })); eye.position.set(s * 0.42, 0.14, 0.7); eye.scale.set(0.15, 0.1, 0.12); head.add(eye);
+    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff9a2a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); gl.position.copy(eye.position); gl.scale.set(0.9, 0.9, 1); head.add(gl);
+    const horn = new THREE.Mesh(taperedTube([[s * 0.45, 0.4, -0.2], [s * 1.5, 1.5, -0.95], [s * 2.9, 1.95, -0.7], [s * 3.9, 1.35, 0.5], [s * 4.05, 0.4, 1.9], [s * 3.45, 0.15, 3.05], [s * 3.0, 0.85, 3.8]], 0.6, 0.04), hornMat); head.add(horn);
+  }
+  // 火焰
+  const flames = [];
+  for (const p of [[0, 5.6, 0.2], [-2.2, 5.2, 0.9], [2.2, 5.2, 0.9], [0, 4.5, -1.7], [-2.8, 0.9, 3.2], [2.8, 0.9, 3.2]]) {
+    const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff6a18, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.75 })); f.position.set(...p); body.add(f); flames.push(f);
+  }
+  const light = new THREE.PointLight(0xff6a1a, 260, 46, 1.7); light.position.set(0, 3.2, 2.2); root.add(light);
+  const ring = new THREE.Group();
+  const rr = new THREE.Mesh(new THREE.RingGeometry(BOSS_R - 0.13, BOSS_R, 72), new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.85, depthWrite: false })); rr.rotation.x = -Math.PI / 2;
+  const sh = new THREE.Shape(); sh.moveTo(-0.5, BOSS_R - 0.05); sh.lineTo(0.5, BOSS_R - 0.05); sh.lineTo(0, BOSS_R + 0.8);
+  const arrow = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide })); arrow.rotation.x = Math.PI / 2;
+  ring.add(rr, arrow); ring.position.y = 0.045; root.add(ring);
+  let fade = 1;
+  return { root, update(time, dt, castAmt, vis) {
+    fade = lerp(fade, vis ? 1 : 0, Math.min(1, dt * 2.2)); root.visible = fade > 0.02; body.scale.setScalar(0.92 * (0.3 + 0.7 * fade)); body.position.y = (1 - fade) * 9; ring.visible = !!vis;
+    const br = Math.sin(time * 1.7); chest.scale.set(2.15 + br * 0.05, 1.85 + br * 0.06, 1.9 + br * 0.04);
+    body.rotation.x = -castAmt * 0.2 + Math.sin(time * 0.9) * 0.012; head.rotation.set(-castAmt * 0.45 + Math.sin(time * 1.3) * 0.05, Math.sin(time * 0.7) * 0.12, 0);
+    skin.emissiveIntensity = (1.15 + Math.sin(time * 2.3) * 0.25 + castAmt * 2.4) * fade; hornMat.emissiveIntensity = (1.8 + castAmt * 2.5) * fade; hornEm.offset.y = -time * 0.12;
+    light.intensity = (130 + Math.sin(time * 7) * 18 + castAmt * 380) * fade;
+    flames.forEach((f, i) => { const s = (1.5 + Math.sin(time * (7 + i) + i * 2) * 0.45) * (1 + castAmt * 1.2) * fade; f.scale.set(s, s * 1.5, 1); });
+    if (fade < 0.98 && !vis && Math.random() < 0.6) burst(root.position.x + (Math.random() - 0.5) * 4, 1 + Math.random() * 5, root.position.z + (Math.random() - 0.5) * 4, 4, 3, 5);
+  } };
+}
+const ifrit = buildIfrit(); scene.add(ifrit.root);
+
+/* ---------- 玩家 ---------- */
+function makeSprite(w, h, sx, sy) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false })); sp.scale.set(sx, sy, 1); sp.renderOrder = 10; return { sp, g, tex, w, h };
+}
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c9a4, roughness: 0.7 }), shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false });
+const steel = new THREE.MeshStandardMaterial({ color: 0xcfd6e2, roughness: 0.35, metalness: 0.8 }), wood = new THREE.MeshStandardMaterial({ color: 0x6a4424, roughness: 0.8 });
+const playersG = new THREE.Group(); scene.add(playersG); playersG.visible = false;
+const pl = {};
+for (const key of ORDER) {
+  const R = ROLES[key], col = new THREE.Color(CLS[R.cls]), g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+  const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5, metalness: 0.15, emissive: col, emissiveIntensity: 0.4 });
+  const bodyM = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.62, 6, 14), mat); bodyM.position.y = 0.82; inner.add(bodyM);
+  const headM = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), skinMat); headM.position.y = 1.62; inner.add(headM);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 10, 0, 6.283, 0, 1.75), new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.35), roughness: 0.8 })); hair.position.set(0, 1.66, -0.03); inner.add(hair);
+  if (R.cls === 'tank') { const s = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.55), steel); s.position.set(-0.46, 0.95, 0.12); inner.add(s); const w = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.9, 0.1), steel); w.position.set(0.46, 0.95, 0.2); w.rotation.x = 0.5; inner.add(w); }
+  else if (R.cls === 'heal') { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.7, 8), wood); s.position.set(0.46, 1.0, 0.1); inner.add(s); const o = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), new THREE.MeshBasicMaterial({ color: 0x9affc0 })); o.position.set(0.46, 1.92, 0.1); inner.add(o); }
+  else { const w = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 16, Math.PI), wood); w.position.set(0, 1.05, -0.36); w.rotation.z = Math.PI / 2; inner.add(w); }
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(0.55, 20), shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.025; g.add(sh);
+  const self = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.86, 40), new THREE.MeshBasicMaterial({ color: 0xffe36a, transparent: true, opacity: 0.95, depthWrite: false })); self.rotation.x = -Math.PI / 2; self.position.y = 0.05; self.visible = false; g.add(self);
+  const badge = makeSprite(96, 96, 0.95, 0.95); badge.sp.position.y = 2.45; g.add(badge.sp);
+  const name = makeSprite(256, 56, 2.5, 0.55); name.sp.position.y = 3.15; name.sp.visible = false; g.add(name.sp);
+  playersG.add(g); pl[key] = { g, inner, self, badge, name, walk: 0 };
+}
+function drawBadge(key, isMe) {
+  const { g, tex } = pl[key].badge, S = 96; g.clearRect(0, 0, S, S); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 7, 0, 7); g.fillStyle = CLS[ROLES[key].cls]; g.fill(); g.lineWidth = 7; g.strokeStyle = isMe ? '#ffe36a' : 'rgba(255,255,255,.92)'; g.stroke();
+  g.fillStyle = '#fff'; g.font = `800 50px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ROLES[key].job, S / 2, S / 2 + 3); tex.needsUpdate = true;
+}
+function drawName(key, text, isMe) {
+  const { g, tex, sp } = pl[key].name; g.clearRect(0, 0, 256, 56); sp.visible = !!text; if (!text) { tex.needsUpdate = true; return; }
+  g.font = `700 30px ${FONT}`; const w = Math.min(246, g.measureText(text).width + 30); g.fillStyle = isMe ? 'rgba(255,227,106,.92)' : 'rgba(10,10,14,.72)'; g.beginPath(); g.roundRect(128 - w / 2, 6, w, 44, 22); g.fill();
+  g.fillStyle = isMe ? '#231a00' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 30, 236); tex.needsUpdate = true;
+}
+
+/* ---------- 火獄之楔 ---------- */
+const nailMat = () => new THREE.MeshStandardMaterial({ color: 0x2a1c14, roughness: 0.45, metalness: 0.35, flatShading: true, emissive: 0xc23a08, emissiveIntensity: 0.5 });
+const nl = [];
+for (let i = 0; i < 4; i++) {
+  const g = new THREE.Group(), core = new THREE.Group(); g.add(core); const mat = nailMat();
+  const sp1 = new THREE.Mesh(new THREE.ConeGeometry(1.05, 4.4, 6), mat); sp1.position.y = 2.6; core.add(sp1);
+  const sp2 = new THREE.Mesh(new THREE.ConeGeometry(1.05, 1.0, 6), mat); sp2.rotation.x = Math.PI; sp2.position.y = -0.1 + 0.0; sp2.position.y = 0.4 - 0.5; core.add(sp2);
+  for (let j = 0; j < 4; j++) { const a = j * 1.57 + 0.6, s = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.8 + (j % 2) * 0.6, 5), mat); s.position.set(Math.cos(a) * 0.95, 0.8, Math.sin(a) * 0.95); s.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45); core.add(s); }
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff6a18, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7 })); glow.position.y = 2.2; glow.scale.set(5, 6.5, 1); core.add(glow);
+  const base = new THREE.Mesh(new THREE.RingGeometry(NAIL_R - 0.1, NAIL_R, 40), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.8, depthWrite: false })); base.rotation.x = -Math.PI / 2; base.position.y = 0.04; g.add(base);
+  const lab = makeSprite(224, 128, 3.5, 2.0); lab.sp.position.y = 6.2; g.add(lab.sp);
+  g.visible = false; scene.add(g); nl.push({ g, core, mat, glow, lab, base, state: 0, sig: '', dead: 0, hitT: 0 });
+}
+function drawNail(i, n) {
+  const o = nl[i], sig = `${n.stacks}|${Math.round(n.hp * 50)}|${opt.num}`; if (sig === o.sig) return; o.sig = sig;
+  const { g, tex } = o.lab; g.clearRect(0, 0, 224, 128); g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (opt.num) { g.beginPath(); g.arc(112, 36, 30, 0, 7); g.fillStyle = '#ff7a1e'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = `900 40px ${FONT}`; g.fillText(String(i + 1), 112, 39); }
+  else { g.font = `700 26px ${FONT}`; g.lineWidth = 5; g.strokeStyle = '#000'; g.strokeText('火獄之楔', 112, 38); g.fillStyle = '#ffd9a8'; g.fillText('火獄之楔', 112, 38); }
+  for (let k = 0; k < 2; k++) { const x = 92 + k * 40, y = 86, on = n.stacks > k; g.beginPath(); g.moveTo(x, y - 15); g.lineTo(x + 12, y); g.lineTo(x, y + 15); g.lineTo(x - 12, y); g.closePath(); g.fillStyle = on ? '#ffd23a' : 'rgba(0,0,0,.55)'; g.fill(); g.lineWidth = 3; g.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.5)'; g.stroke(); }
+  if (n.stacks > 2) { g.font = `800 22px ${FONT}`; g.fillStyle = '#ffe9a0'; g.fillText('×' + n.stacks, 176, 87); }
+  g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(42, 112, 140, 10); g.fillStyle = '#ff5a3a'; g.fillRect(44, 114, 136 * n.hp, 6); tex.needsUpdate = true;
+}
+
+/* ---------- 地面範圍 / 熱風 / 連線 / 提示 ---------- */
+const aoeGeo = new THREE.CircleGeometry(1, 72); aoeGeo.rotateX(-Math.PI / 2);
+const aoeMeshes = new Map();
+function aoeMat() {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uP: { value: 0 }, uT: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'varying vec2 vUv; uniform float uP; uniform float uT; void main(){ float r=length(vUv-0.5)*2.0; if(r>1.0) discard; float rim=smoothstep(0.93,1.0,r); float fill=1.0-smoothstep(uP-0.03,uP,r); float pulse=0.5+0.5*sin(uT*9.0); float a=0.22+0.32*fill+0.6*rim+0.07*pulse*(1.0-fill); vec3 col=mix(vec3(1.0,0.40,0.05),vec3(1.0,0.85,0.4),clamp(rim+fill*0.25,0.0,1.0)); gl_FragColor=vec4(col,a); }' });
+}
+const swRing = new THREE.Mesh(new THREE.RingGeometry(SW_R - 0.16, SW_R, 128), new THREE.MeshBasicMaterial({ color: 0xffb04a, transparent: true, opacity: 0.75, depthWrite: false })); swRing.rotation.x = -Math.PI / 2; swRing.visible = false; scene.add(swRing);
+const swDisc = new THREE.Mesh(new THREE.CircleGeometry(SW_R, 96), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.07, depthWrite: false })); swDisc.rotation.x = -Math.PI / 2; swDisc.visible = false; scene.add(swDisc);
+const swIcon = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, map: canvasTex(128, 128, (g) => {
+  g.translate(64, 64); g.shadowColor = '#ff6a10'; g.shadowBlur = 12; g.fillStyle = '#ffb23a'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 26 : 56; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill();
+  g.shadowBlur = 0; g.fillStyle = '#fff3c8'; g.beginPath(); g.arc(0, 0, 17, 0, 7); g.fill(); g.fillStyle = '#c24a00'; g.font = `900 24px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('風', 0, 2); }) }));
+swIcon.scale.set(1.5, 1.5, 1); swIcon.renderOrder = 11; swIcon.visible = false; scene.add(swIcon);
+const tether = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 6), new THREE.MeshBasicMaterial({ color: 0xff5ad0, transparent: true, opacity: 0.9 })); tether.visible = false; scene.add(tether);
+const hintG = new THREE.Group(); scene.add(hintG);
+function buildHints() {
+  hintG.clear(); const s = game.scn, k = game.myKey; if (!s || !k) return;
+  const flat = (geo, color, op, x, z) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.035, z); hintG.add(m); return m; };
+  const tag = (txt, x, z) => { const t = makeSprite(160, 64, 2.2, 0.9); t.g.font = `800 34px ${FONT}`; t.g.textAlign = 'center'; t.g.textBaseline = 'middle'; t.g.lineWidth = 6; t.g.strokeStyle = '#000'; t.g.strokeText(txt, 80, 34); t.g.fillStyle = '#9affd0'; t.g.fillText(txt, 80, 34); t.tex.needsUpdate = true; t.sp.position.set(x, 0.9, z); hintG.add(t.sp); };
+  if (k === 'MT') { flat(new THREE.RingGeometry(6.5, 16.5, 40, 1, (90 - s.bis - 25) * D2R, 50 * D2R), 0x4a9aff, 0.2, 0, 0); tag('00:49~53', s.tankSpot.x, s.tankSpot.z); flat(new THREE.RingGeometry(1.3, 1.5, 32), 0x9affd0, 0.9, s.stackSpot.x, s.stackSpot.z); tag('00:55~', s.stackSpot.x, s.stackSpot.z); }
+  else if (k === 'H1') { flat(new THREE.RingGeometry(1.0, 1.25, 32), 0x9affd0, 0.95, s.healSpot.x, s.healSpot.z); tag('熱風', s.healSpot.x, s.healSpot.z); }
+  else { (k === 'D3' ? s.d3 : s.d4).forEach((p, i) => { flat(new THREE.RingGeometry(0.75, 0.95, 28), 0x9affd0, 0.95, p.x, p.z); tag('第' + (i + 1) + '圈', p.x, p.z); }); }
+}
+
+/* =====================================================================
+   遊戲狀態 / 顯示狀態
+   ===================================================================== */
+const game = { active: false, scn: null, humans: {}, myKey: null, ended: false };
+const view = { t: T_START, players: {}, boss: { x: 0, z: 0, rot: 0, vis: 1 }, cast: null, nails: [], aoes: [], sw: null, teth: null, aw: 0 };
+const me = { x: 0, z: 0, rot: 0, kb: null };
+const opt = { num: true, hint: false };
+const hp = {};
+const cam = { yaw: 0, pitch: 0.95, dist: 27, tx: 0, tz: 0, top: false };
+let sim = null;
+const net = { mode: 'solo', peer: null, conns: new Map(), hostConn: null, code: '' };
+const lobby = { members: [{ id: 'me', name: '', role: 'MT' }], myId: 'me', hostState: 'lobby' };
+const isHost = () => net.mode !== 'client';
+const snaps = []; let hostOff = null;
+
+function enterGame(scn, humans, myKey) {
+  game.active = true; game.scn = scn; game.humans = humans; game.myKey = myKey; game.ended = false; snaps.length = 0; hostOff = null;
+  for (const k of ORDER) { view.players[k] = { x: INIT[k][0], z: INIT[k][1], rot: k === 'MT' ? Math.PI : 0 }; hp[k] = 1; const isMe = k === myKey; drawBadge(k, isMe); drawName(k, humans[k] ? humans[k].name : '', isMe); pl[k].self.visible = isMe; pl[k].g.position.set(INIT[k][0], 0, INIT[k][1]); pl[k].g.rotation.y = view.players[k].rot; }
+  Object.assign(me, { x: INIT[myKey][0], z: INIT[myKey][1], rot: view.players[myKey].rot, kb: null });
+  Object.assign(view, { t: T_START, boss: { x: 0, z: 0, rot: 0, vis: 1 }, cast: null, nails: scn.nails.map(() => ({ state: 0, hp: 1, stacks: 0 })), aoes: [], sw: null, teth: null, aw: 0 });
+  nl.forEach((o, i) => { o.g.position.set(scn.nails[i].x, 0, scn.nails[i].z); o.g.visible = false; o.state = 0; o.sig = ''; o.dead = 0; o.core.scale.setScalar(1); o.lab.sp.visible = true; o.base.visible = true; });
+  for (const m of aoeMeshes.values()) { scene.remove(m); m.material.dispose(); } aoeMeshes.clear();
+  mark2.visible = false; playersG.visible = true; ifrit.root.position.set(0, 0, 0); ifrit.root.rotation.y = 0; buildHints();
+  Object.assign(cam, { yaw: 0, pitch: 1.0, dist: 29, top: false, tx: me.x, tz: me.z }); $('#bTop').classList.remove('on');
+  $('#log').innerHTML = ''; setBanner('', ''); $('#results').hidden = true; $('#lobby').hidden = true; $('#hud').hidden = false; buildParty(); buildObjective(); syncOptButtons();
+}
+function leaveGame() { game.active = false; sim = null; playersG.visible = false; nl.forEach(o => o.g.visible = false); for (const m of aoeMeshes.values()) { scene.remove(m); m.material.dispose(); } aoeMeshes.clear(); swRing.visible = swDisc.visible = swIcon.visible = tether.visible = mark2.visible = false; hintG.clear(); $('#hud').hidden = true; $('#results').hidden = true; $('#lobby').hidden = false; view.boss = { x: 0, z: 0, rot: 0, vis: 1 }; view.cast = null; ifrit.root.position.set(0, 0, 0); renderLobby(); }
+
+function viewFromSim() {
+  const s = sim; view.t = s.t;
+  for (const k of ORDER) { const p = s.players[k], v = view.players[k]; v.x = p.x; v.z = p.z; v.rot = p.rot; }
+  view.boss = s.boss; view.cast = s.cast; view.nails = s.nails.map((n, i) => ({ state: n.state, stacks: n.stacks, hp: nailHp(i, s.t) })); view.aoes = s.aoes; view.sw = s.sw; view.teth = s.teth; view.aw = s.aw;
+}
+function onSnap(s) { snaps.push(s); if (snaps.length > 40) snaps.shift(); const o = s.t - performance.now() / 1000; hostOff = hostOff == null || Math.abs(o - hostOff) > 0.4 ? o : hostOff + (o - hostOff) * 0.06; }
+function viewFromSnaps() {
+  if (!snaps.length || hostOff == null) return;
+  const last = snaps[snaps.length - 1], ht = Math.min(performance.now() / 1000 + hostOff, last.t + 0.25), rt = ht - 0.11;
+  let a = snaps[0], b = snaps[0];
+  for (let i = snaps.length - 1; i >= 0; i--) if (snaps[i].t <= rt) { a = snaps[i]; b = snaps[Math.min(i + 1, snaps.length - 1)]; break; }
+  const u = b.t > a.t ? clamp((rt - a.t) / (b.t - a.t), 0, 1) : 1;
+  ORDER.forEach((k, i) => { const v = view.players[k], pa = a.p[i], pb = b.p[i]; v.x = lerp(pa[0], pb[0], u); v.z = lerp(pa[1], pb[1], u); v.rot = angLerp(pa[2], pb[2], u); });
+  view.t = ht; view.boss = { x: lerp(a.b[0], b.b[0], u), z: lerp(a.b[1], b.b[1], u), rot: angLerp(a.b[2], b.b[2], u), vis: last.b[3] };
+  view.cast = last.c; view.nails = last.n.map((n, i) => ({ state: n[0], stacks: n[1], hp: nailHp(i, ht) })); view.aoes = last.a.map(x => ({ id: x[0], x: x[1], z: x[2], r: x[3], t0: x[4], t1: x[5] })); view.sw = last.sw; view.teth = last.th; view.aw = last.aw;
+}
+
+/* ---------- 事件（房主發出，所有人播放） ---------- */
+function emitEvent(e) { handleEvent(e); if (net.mode === 'host') broadcast({ t: 'ev', e }); }
+function handleEvent(e) {
+  switch (e.type) {
+    case 'log': addLog(e.s, e.c); break;
+    case 'boom': fxEruption(e.x, e.z, e.r); break;
+    case 'swp': fxPulse(e.x, e.z, e.r); break;
+    case 'hit': fxDamage(e.key, e.n); break;
+    case 'kb': if (e.key === game.myKey) me.kb = { vx: e.dx / 0.35, vz: e.dz / 0.35, t: 0.35 }; break;
+    case 'nailup': game.scn.nails.forEach(n => { burst(n.x, 0.3, n.z, 60, 6, 8); lightFlash(n.x, 3, n.z, 300, 0.6); }); shake = Math.max(shake, 0.3); break;
+    case 'nailhit': { const o = nl[e.i]; o.hitT = 0.6; burst(o.g.position.x, 3, o.g.position.z, 30, 4, 5, [1, 0.8, 0.2]); break; }
+    case 'nailkill': { const o = nl[e.i], p = o.g.position; burst(p.x, 2, p.z, 160, 14, 6, e.ok ? [1, 0.55, 0.12] : [0.6, 0.6, 0.7], 1.3); lightFlash(p.x, 4, p.z, 1100, 0.8); screenFlash(e.ok ? 0.5 : 0.25); shake = Math.max(shake, 0.45); break; }
+    case 'drop': if (e.keys.includes(game.myKey)) toast(`地火 ${e.i + 1}/4 落在你腳下 — 3 秒後爆炸`); break;
+    case 'mark2': mark2.position.set(e.x, 0, e.z); mark2.visible = true; break;
+    case 'fail': if (e.key === game.myKey) setBanner('✖ ' + e.why, 'bad', 4500); addLog(`${e.who}：${e.why}`, 'bad'); break;
+    case 'left': if (game.humans[e.key]) { delete game.humans[e.key]; drawName(e.key, '', false); buildParty(); } break;
+    case 'result': showResults(e); break;
+  }
+}
+
+/* ---------- 每幀同步場景 ---------- */
+let castAmt = 0;
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+function syncScene(dt, time) {
+  const t = view.t;
+  for (const k of ORDER) {
+    const v = view.players[k], o = pl[k], dx = v.x - o.g.position.x, dz = v.z - o.g.position.z, moved = Math.hypot(dx, dz) > 0.0015;
+    o.g.position.set(v.x, 0, v.z); o.g.rotation.y = angLerp(o.g.rotation.y, v.rot, Math.min(1, 14 * dt));
+    o.walk = moved ? o.walk + dt * 12 : 0; o.inner.position.y = moved ? Math.abs(Math.sin(o.walk)) * 0.13 : 0; o.inner.rotation.x = moved ? 0.14 : 0;
+    if (k === game.myKey) o.self.rotation.z += dt * 1.5;
+  }
+  const b = view.boss; ifrit.root.position.set(b.x, 0, b.z); ifrit.root.rotation.y = angLerp(ifrit.root.rotation.y, b.rot, Math.min(1, 6 * dt));
+  castAmt = lerp(castAmt, view.cast && t < view.cast.t1 ? 1 : 0, Math.min(1, dt * 4));
+  view.nails.forEach((n, i) => {
+    const o = nl[i];
+    if (n.state !== o.state) { if (n.state === 1) { o.g.visible = true; o.core.scale.setScalar(1); } if (n.state === 2) { o.dead = 0.35; o.lab.sp.visible = false; o.base.visible = false; } o.state = n.state; }
+    if (o.state === 1) { const u = smooth(t - 40); o.core.position.y = lerp(-6, 0, u); o.lab.sp.visible = u > 0.9; drawNail(i, n); o.hitT = Math.max(0, o.hitT - dt); o.mat.emissiveIntensity = 0.5 + n.stacks * 0.75 + o.hitT * 6 + Math.sin(time * 3 + i) * 0.12; o.glow.material.opacity = 0.45 + n.stacks * 0.22 + o.hitT; }
+    if (o.state === 2 && o.g.visible) { o.dead -= dt; o.core.scale.setScalar(Math.max(0.001, o.dead / 0.35)); if (o.dead <= 0) o.g.visible = false; }
+  });
+  const seen = new Set();
+  for (const a of view.aoes) {
+    seen.add(a.id); let m = aoeMeshes.get(a.id);
+    if (!m) { m = new THREE.Mesh(aoeGeo, aoeMat()); m.position.set(a.x, 0.05 + (a.id % 16) * 0.003, a.z); m.scale.set(a.r, 1, a.r); m.renderOrder = 2; scene.add(m); aoeMeshes.set(a.id, m); }
+    m.material.uniforms.uP.value = clamp((t - a.t0) / (a.t1 - a.t0), 0, 1); m.material.uniforms.uT.value = time;
+  }
+  for (const [id, m] of aoeMeshes) if (!seen.has(id)) { scene.remove(m); m.material.dispose(); aoeMeshes.delete(id); }
+  if (view.sw) { const h = view.players[view.sw.key]; swRing.visible = swDisc.visible = swIcon.visible = true; swRing.position.set(h.x, 0.06, h.z); swDisc.position.set(h.x, 0.055, h.z); swIcon.position.set(h.x, 3.9 + Math.sin(time * 4) * 0.12, h.z); swIcon.material.rotation = time * 1.6; swRing.material.opacity = 0.55 + Math.sin(time * 6) * 0.2; }
+  else swRing.visible = swDisc.visible = swIcon.visible = false;
+  if (view.teth) { const a = view.players[view.teth[0]], c = view.players[view.teth[1]]; _v1.set(a.x, 1.0, a.z); _v2.set(c.x, 1.0, c.z); const len = _v1.distanceTo(_v2); tether.visible = len > 0.05; tether.position.copy(_v1).add(_v2).multiplyScalar(0.5); tether.scale.set(1, Math.max(len, 0.01), 1); tether.quaternion.setFromUnitVectors(_up, _v2.sub(_v1).normalize()); tether.material.opacity = 0.65 + Math.sin(time * 9) * 0.25; }
+  else tether.visible = false;
+  hintG.visible = opt.hint && t >= 41;
+}
+
+/* =====================================================================
+   HUD
+   ===================================================================== */
+const logEl = $('#log'), bannerEl = $('#banner'); let bannerTimer = 0;
+function addLog(s, c) { const d = document.createElement('div'); d.textContent = s; if (c) d.className = c; logEl.appendChild(d); while (logEl.children.length > 6) logEl.firstChild.remove(); setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 700); }, 9000); }
+function setBanner(s, cls, ms = 3000) { bannerEl.textContent = s; bannerEl.className = cls; bannerEl.style.opacity = s ? 1 : 0; clearTimeout(bannerTimer); if (s) bannerTimer = setTimeout(() => bannerEl.style.opacity = 0, ms); }
+function toast(s) { if (bannerEl.style.opacity === '1' && bannerEl.className === 'bad') return; setBanner(s, 'info', 1800); }
+function who(k) { return game.humans[k] ? game.humans[k].name : '電腦'; }
+const partyEl = $('#party'); let partySig = '';
+function buildParty() {
+  partyEl.innerHTML = ORDER.map(k => `<div class="prow${k === game.myKey ? ' me' : ''}" data-k="${k}"><span class="badge ${ROLES[k].cls}">${ROLES[k].job}</span><span class="nm">${ROLES[k].name} <small></small></span><span class="sts"></span><span class="hpb"><i></i></span></div>`).join('');
+  for (const k of ORDER) partyEl.querySelector(`[data-k=${k}] small`).textContent = who(k);
+  partySig = '';
+}
+function updParty(dt) {
+  const t = view.t; let sig = '';
+  for (const k of ORDER) {
+    hp[k] = Math.min(1, hp[k] + dt * 0.16); let st = '';
+    if (view.sw && view.sw.key === k) st += `<span class="st">熱風 ${Math.max(0, Math.ceil(view.sw.t1 - t))}</span>`;
+    if (view.teth && view.teth.includes(k)) st += '<span class="st lock">鎖</span>';
+    sig += k + st + Math.round(hp[k] * 25);
+    if (sig !== partySig) { const row = partyEl.querySelector(`[data-k=${k}]`); if (row) { const s = row.querySelector('.sts'); if (s.innerHTML !== st) s.innerHTML = st; row.querySelector('.hpb i').style.width = hp[k] * 100 + '%'; } }
+  }
+  partySig = sig;
+}
+function buildObjective() {
+  const k = game.myKey, R = ROLES[k];
+  const items = {
+    MT: ['火楔出現後，找出 <b>3、4 號</b>（相鄰 45° 的那一對）', '<b>00:49 前</b>站到 3 與 4 之間，把伊弗利特拉過去', '00:49 / 51 / 53 會判定你的站位', '<b>00:55</b> 帶人群回中央 1 號位，避開後兩次地火'],
+    H1: ['<b>00:49</b> 你會被點名「熱風」', '立刻遠離所有人（建議 1、2 號火楔方向的場邊）', '<b>00:53 / 00:59 / 01:05</b> 各爆一次，半徑 15m', '爆到任何人就失敗；01:05 後回人群'],
+    D3: ['<b>00:51 前</b>站到 <b>火楔1</b> 外側場邊（要離王最遠）', '第 1、2 圈（00:51 / 53）蓋住 <b>火楔1</b>', '第 3、4 圈（00:55 / 57）蓋住 <b>火楔3</b>', '每圈 3 秒後爆炸：別炸到人（含自己），最後回 1 號位'],
+    D4: ['<b>00:51 前</b>站到 <b>火楔2</b> 外側場邊（要離王最遠）', '第 1、2 圈（00:51 / 53）蓋住 <b>火楔2</b>', '第 3、4 圈（00:55 / 57）蓋住 <b>火楔4</b>', '每圈 3 秒後爆炸：別炸到人（含自己），最後回 1 號位'],
+  }[k];
+  $('#obj').innerHTML = `<h3><span class="badge ${R.cls}" style="display:inline-grid;vertical-align:middle;margin-right:6px">${R.job}</span>${R.label}（${R.name}）</h3><ol>${items.map(s => `<li>${s}</li>`).join('')}</ol><div id="objDyn"></div>`;
+}
+function objDynText(t) {
+  const k = game.myKey; if (t < T_BEGIN) return '準備開始…'; if (t >= T_END) return '結束';
+  if (k === 'MT') return t < 41 ? '等待火楔出現…' : t < 49 ? `站位判定倒數 ${(49 - t).toFixed(1)} 秒` : t < 53.05 ? '判定中：留在 3、4 之間' : t < 55 ? '準備回 1 號位' : t < 60.2 ? '帶人群待在中央 1 號位' : '完成，等待覺醒';
+  if (k === 'H1') { const n = PULSE_T.findIndex(p => p > t - 0.02); return t < 47 ? '等待點名…' : n < 0 ? '熱風結束，回人群' : `熱風第 ${n + 1} 跳：${Math.max(0, PULSE_T[n] - t).toFixed(1)} 秒`; }
+  const n = DROP_T.findIndex(p => p > t - 0.02), nail = k === 'D3' ? [1, 1, 3, 3] : [2, 2, 4, 4];
+  return n < 0 ? (t < 60.2 ? '回 1 號位，別站在圈裡' : '完成，等待覺醒') : `第 ${n + 1} 圈：${Math.max(0, DROP_T[n] - t).toFixed(1)} 秒後落下 → 蓋 火楔${nail[n]}`;
+}
+const mm = $('#mm'), mg = mm.getContext('2d');
+function drawMinimap() {
+  const S = mm.width, c = S / 2, sc = (c - 16) / ARENA_R, t = view.t, P = (x, z) => [c + x * sc, c + z * sc];
+  mg.clearRect(0, 0, S, S); mg.beginPath(); mg.arc(c, c, ARENA_R * sc, 0, 7); mg.fillStyle = 'rgba(40,32,27,.9)'; mg.fill(); mg.lineWidth = 3; mg.strokeStyle = '#ff8a2a'; mg.stroke();
+  mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.font = `800 24px ${FONT}`;
+  for (const [ch, col, b] of [['A', '#ff5a5a', 0], ['B', '#ffd23a', 90], ['C', '#4aa8ff', 180], ['D', '#c07aff', 270]]) { const p = polar(18, b), [x, y] = P(p.x, p.z); mg.globalAlpha = 0.6; mg.fillStyle = col; mg.fillText(ch, x, y); } mg.globalAlpha = 1;
+  if (opt.hint && t >= 41 && game.scn) {
+    const s = game.scn, k = game.myKey; mg.fillStyle = 'rgba(120,255,200,.22)'; mg.strokeStyle = 'rgba(120,255,200,.9)'; mg.lineWidth = 2;
+    if (k === 'MT') { const a0 = (s.bis - 25 - 90) * D2R, a1 = (s.bis + 25 - 90) * D2R; mg.beginPath(); mg.arc(c, c, 16.5 * sc, a0, a1); mg.arc(c, c, 6.5 * sc, a1, a0, true); mg.closePath(); mg.fill(); }
+    else for (const p of k === 'H1' ? [s.healSpot] : k === 'D3' ? s.d3 : s.d4) { const [x, y] = P(p.x, p.z); mg.beginPath(); mg.arc(x, y, 7, 0, 7); mg.stroke(); }
+  }
+  for (const a of view.aoes) { const [x, y] = P(a.x, a.z), u = clamp((t - a.t0) / (a.t1 - a.t0), 0, 1); mg.beginPath(); mg.arc(x, y, a.r * sc, 0, 7); mg.fillStyle = `rgba(255,110,30,${0.25 + u * 0.3})`; mg.fill(); mg.lineWidth = 2; mg.strokeStyle = '#ffb04a'; mg.stroke(); }
+  if (view.sw) { const h = view.players[view.sw.key], [x, y] = P(h.x, h.z); mg.save(); mg.beginPath(); mg.arc(c, c, ARENA_R * sc, 0, 7); mg.clip(); mg.beginPath(); mg.arc(x, y, SW_R * sc, 0, 7); mg.fillStyle = 'rgba(255,170,60,.10)'; mg.fill(); mg.setLineDash([8, 6]); mg.lineWidth = 2.5; mg.strokeStyle = '#ffc76a'; mg.stroke(); mg.restore(); }
+  view.nails.forEach((n, i) => { if (n.state !== 1 || t < 40.6 || !game.scn) return; const s = game.scn.nails[i], [x, y] = P(s.x, s.z); mg.beginPath(); mg.arc(x, y, 17, 0, 7); mg.fillStyle = n.stacks >= 2 ? '#ffb020' : '#ff6a2a'; mg.fill(); mg.lineWidth = 2; mg.strokeStyle = '#fff'; mg.stroke(); mg.fillStyle = '#fff'; mg.font = `900 20px ${FONT}`; mg.fillText(opt.num ? String(i + 1) : '楔', x, y + 1); for (let j = 0; j < Math.min(n.stacks, 3); j++) { mg.beginPath(); mg.arc(x - 10 + j * 10, y - 23, 4, 0, 7); mg.fillStyle = '#ffe36a'; mg.fill(); } });
+  const b = view.boss; if (b.vis) { const [x, y] = P(b.x, b.z); mg.beginPath(); mg.arc(x, y, BOSS_R * sc, 0, 7); mg.fillStyle = 'rgba(200,20,20,.85)'; mg.fill(); mg.lineWidth = 3; mg.strokeStyle = '#ff7a6a'; mg.beginPath(); mg.moveTo(x, y); mg.lineTo(x + Math.sin(b.rot) * (BOSS_R + 1.6) * sc, y + Math.cos(b.rot) * (BOSS_R + 1.6) * sc); mg.stroke(); }
+  if (view.teth) { const a = view.players[view.teth[0]], d = view.players[view.teth[1]]; mg.beginPath(); mg.moveTo(...P(a.x, a.z)); mg.lineTo(...P(d.x, d.z)); mg.lineWidth = 2; mg.strokeStyle = '#ff7ad8'; mg.stroke(); }
+  mg.font = `800 15px ${FONT}`;
+  for (const k of [...ORDER].sort((a, z) => (a === game.myKey) - (z === game.myKey))) { const p = view.players[k], [x, y] = P(p.x, p.z), isMe = k === game.myKey; mg.beginPath(); mg.arc(x, y, isMe ? 13 : 11, 0, 7); mg.fillStyle = CLS[ROLES[k].cls]; mg.fill(); mg.lineWidth = isMe ? 3.5 : 1.5; mg.strokeStyle = isMe ? '#ffe36a' : 'rgba(255,255,255,.85)'; mg.stroke(); mg.fillStyle = '#fff'; mg.fillText(ROLES[k].job, x, y + 1); }
+}
+const clockEl = $('#clock'), awkEl = $('#awk b'), castEl = $('#cast'), castNameEl = $('#castName'), castFillEl = $('#castFill'), countEl = $('#count'), bossHpEl = $('#bossHp');
+function updHud(dt) {
+  const t = view.t; clockEl.textContent = fmtT(Math.max(T_BEGIN, Math.min(t, T_END))); awkEl.textContent = view.aw;
+  countEl.textContent = t < T_BEGIN ? Math.ceil(T_BEGIN - t) : '';
+  const c = view.cast; if (c && t < c.t1) { castEl.hidden = false; castNameEl.textContent = c.n; castFillEl.style.width = clamp((t - c.t0) / (c.t1 - c.t0), 0, 1) * 100 + '%'; } else castEl.hidden = true;
+  bossHpEl.style.width = (view.boss.vis ? 100 - clamp((t - 36) / 34, 0, 1) * 14 : 0) + '%'; $('#bossbar').style.opacity = view.boss.vis ? 1 : 0.3;
+  const d = $('#objDyn'); if (d) { const s = objDynText(t); if (d.textContent !== s) d.textContent = s; }
+  updParty(dt); drawMinimap();
+}
+function showResults(e) {
+  game.ended = true; const mine = e.rows.find(r => r.key === game.myKey), ok = mine ? mine.ok : true, title = $('#resTitle');
+  title.textContent = ok ? '✔ 成功！' : '✖ 失敗'; title.className = ok ? 'ok' : 'ng';
+  $('#resSub').textContent = `伊弗利特覺醒層數 ${e.aw}/4` + (e.aw >= 4 ? '　完成覺醒' : '　覺醒失敗');
+  $('#resRows').innerHTML = e.rows.map(r => `<div class="rrow"><span class="badge ${ROLES[r.key].cls}">${ROLES[r.key].job}</span><div class="rn">${ROLES[r.key].label}（${ROLES[r.key].name}）<small>${r.human ? esc(r.name) + (r.key === game.myKey ? '（你）' : '') : '電腦'}</small></div><div class="rs">${r.human ? (r.ok ? '<span class="ok">✔ 完成機制</span>' : `<span class="ng">✖ 失敗</span><ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`) : '<span style="color:var(--dim)">自動完成</span>'}</div></div>`).join('');
+  $('#again').hidden = !isHost(); $('#toLobby').textContent = isHost() ? '回大廳' : '離開房間'; $('#resMsg').textContent = isHost() ? '' : '等待房主開始下一場…';
+  setTimeout(() => { if (game.ended) $('#results').hidden = false; }, 900);
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* =====================================================================
+   操作
+   ===================================================================== */
+const keys = new Set();
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys.add(e.code); if (e.code === 'KeyV' && game.active) toggleTop(); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+let drag = null;
+canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; cam.yaw -= (e.clientX - drag.x) * 0.006; cam.pitch = clamp(cam.pitch + (e.clientY - drag.y) * 0.005, 0.22, 1.53); drag.x = e.clientX; drag.y = e.clientY; });
+canvas.addEventListener('pointerup', () => drag = null); canvas.addEventListener('pointercancel', () => drag = null);
+canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * (e.deltaY > 0 ? 1.1 : 0.9), 7, 60); }, { passive: false });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+function toggleTop() { cam.top = !cam.top; if (cam.top) Object.assign(cam, { pitch: 1.53, dist: 46, yaw: 0 }); else Object.assign(cam, { pitch: 1.0, dist: 29 }); $('#bTop').classList.toggle('on', cam.top); }
+const joy = { el: $('#joy'), x: 0, z: 0, id: null };
+if (matchMedia('(pointer:coarse)').matches) { joy.el.hidden = false; $('#help').hidden = true; }
+const joySet = e => { const r = joy.el.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2); const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } joy.x = x; joy.z = y; joy.el.firstElementChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; };
+joy.el.addEventListener('pointerdown', e => { joy.id = e.pointerId; joy.el.setPointerCapture(e.pointerId); joySet(e); });
+joy.el.addEventListener('pointermove', e => { if (e.pointerId === joy.id) joySet(e); });
+const joyEnd = () => { joy.id = null; joy.x = joy.z = 0; joy.el.firstElementChild.style.transform = ''; }; joy.el.addEventListener('pointerup', joyEnd); joy.el.addEventListener('pointercancel', joyEnd);
+
+function updLocal(dt) {
+  if (!game.myKey) return;
+  if (me.kb) { me.x += me.kb.vx * dt; me.z += me.kb.vz * dt; me.kb.t -= dt; if (me.kb.t <= 0) me.kb = null; }
+  else if (view.t >= T_BEGIN && !game.ended) {
+    let f = 0, r = 0;
+    if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) r += 1; if (keys.has('KeyA') || keys.has('ArrowLeft')) r -= 1;
+    f -= joy.z; r += joy.x; const m = Math.hypot(f, r);
+    if (m > 0.05) { const s = Math.min(1, m) / m, sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), vx = (-sy * f + cy * r) * s, vz = (-cy * f - sy * r) * s; me.x += vx * SPEED * dt; me.z += vz * SPEED * dt; me.rot = Math.atan2(vx, vz); }
+  }
+  const d = Math.hypot(me.x, me.z); if (d > WALL_R) { me.x *= WALL_R / d; me.z *= WALL_R / d; }
+}
+function updCamera(dt, time) {
+  if (game.active) { const tx = cam.top ? 0 : me.x, tz = cam.top ? 0 : me.z; cam.tx = lerp(cam.tx, tx, Math.min(1, dt * 9)); cam.tz = lerp(cam.tz, tz, Math.min(1, dt * 9)); }
+  else { cam.yaw = time * 0.07; cam.pitch = 0.42; cam.dist = 36; cam.tx = cam.tz = 0; }
+  const cp = Math.cos(cam.pitch), ty = game.active ? 1.2 : 3;
+  camera.position.set(cam.tx + Math.sin(cam.yaw) * cp * cam.dist, ty + Math.sin(cam.pitch) * cam.dist, cam.tz + Math.cos(cam.yaw) * cp * cam.dist);
+  if (shake > 0.001) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= Math.pow(0.02, dt); }
+  camera.lookAt(cam.tx, ty, cam.tz);
+}
+
+/* =====================================================================
+   連線（PeerJS / WebRTC，房主權威）
+   ===================================================================== */
+const PEER_PREFIX = 'ifrit-nail-sim-v1-';
+function loadPeerJS() { return new Promise((res, rej) => { if (window.Peer) return res(); const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; s.onload = () => res(); s.onerror = () => rej(new Error('無法載入連線元件（請確認網路）')); document.head.appendChild(s); }); }
+const genCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random() * 31 | 0]).join('');
+const myName = () => ($('#nm').value.trim() || '玩家').slice(0, 10);
+const setMsg = s => $('#lobbyMsg').textContent = s || '';
+function broadcast(m) { for (const c of net.conns.values()) if (c.open) try { c.send(m); } catch { } }
+function teardownNet() { try { net.peer?.destroy(); } catch { } net.peer = null; net.conns.clear(); net.hostConn = null; net.code = ''; net.mode = 'solo'; }
+function resetSolo() { const myRole = lobby.members.find(m => m.id === lobby.myId)?.role || 'MT'; lobby.members = [{ id: 'me', name: myName(), role: myRole }]; lobby.myId = 'me'; lobby.hostState = 'lobby'; }
+function pushLobby() { renderLobby(); if (net.mode === 'host') broadcast({ t: 'lobby', members: lobby.members, state: game.active && !game.ended ? 'game' : 'lobby' }); }
+
+async function hostRoom(tries = 0) {
+  setMsg('建立房間中…');
+  try { await loadPeerJS(); } catch (e) { setMsg(e.message); return setMode('solo'); }
+  if (uiMode !== 'host') return;
+  const code = genCode(), peer = new Peer(PEER_PREFIX + code, { debug: 1 }); net.peer = peer;
+  peer.on('open', () => { net.mode = 'host'; net.code = code; const role = lobby.members.find(m => m.id === lobby.myId)?.role || 'MT'; lobby.members = [{ id: 'H', name: myName(), role }]; lobby.myId = 'H'; setMsg('房間已建立，等待朋友加入（最多 4 人）'); renderLobby(); });
+  peer.on('connection', conn => {
+    conn.on('open', () => {
+      if (lobby.members.length >= 4) { conn.send({ t: 'full' }); return setTimeout(() => conn.close(), 400); }
+      conn._rx = performance.now(); net.conns.set(conn.peer, conn); const free = PICK.find(r => !lobby.members.some(m => m.role === r)) || null;
+      lobby.members.push({ id: conn.peer, name: '玩家', role: free }); pushLobby();
+    });
+    conn.on('data', d => onHostData(conn, d)); conn.on('close', () => dropClient(conn.peer)); conn.on('error', () => dropClient(conn.peer));
+  });
+  peer.on('disconnected', () => { try { peer.reconnect(); } catch { } });
+  peer.on('error', err => { if (err.type === 'unavailable-id' && tries < 4) { peer.destroy(); return hostRoom(tries + 1); } if (net.mode !== 'host') { setMsg('建立房間失敗：' + err.type); setMode('solo'); } });
+}
+function onHostData(conn, d) {
+  conn._rx = performance.now(); const m = lobby.members.find(x => x.id === conn.peer); if (!m || !d) return;
+  if (d.t === 'hello') { m.name = String(d.name || '玩家').slice(0, 10); pushLobby(); }
+  else if (d.t === 'claim') { if (!(game.active && !game.ended) && PICK.includes(d.role) && !lobby.members.some(x => x.role === d.role)) { m.role = d.role; pushLobby(); } }
+  else if (d.t === 'in' && sim) { const k = Object.keys(sim.humans).find(k => sim.humans[k].id === conn.peer); if (!k || !isFinite(d.x) || !isFinite(d.z)) return; const p = sim.players[k]; let x = +d.x, z = +d.z; const r = Math.hypot(x, z); if (r > WALL_R) { x *= WALL_R / r; z *= WALL_R / r; } p.x = x; p.z = z; p.rot = +d.r || 0; }
+}
+function dropClient(id) {
+  if (!net.conns.has(id)) return; net.conns.delete(id); const m = lobby.members.find(x => x.id === id); lobby.members = lobby.members.filter(x => x.id !== id);
+  if (sim) { const k = Object.keys(sim.humans).find(k => sim.humans[k].id === id); if (k) { delete sim.humans[k]; emitEvent({ type: 'left', key: k }); emitEvent({ type: 'log', s: `${m?.name || '玩家'} 離線，${ROLES[k].name} 改由電腦接手`, c: 'warn' }); } }
+  pushLobby();
+}
+async function joinRoom(code) {
+  code = code.trim().toUpperCase(); if (code.length < 4) return setMsg('請輸入房號'); setMsg('連線中…');
+  try { await loadPeerJS(); } catch (e) { return setMsg(e.message); }
+  teardownNet(); const peer = new Peer(undefined, { debug: 1 }); net.peer = peer; let done = false;
+  const bail = s => { if (done) return; done = true; teardownNet(); resetSolo(); setMsg(s); renderLobby(); };
+  const to = setTimeout(() => bail('連線逾時 — 請確認房號，或雙方網路可能擋住了 P2P 連線'), 15000);
+  peer.on('open', id => {
+    const conn = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' }); net.hostConn = conn;
+    conn.on('open', () => { clearTimeout(to); done = true; net.mode = 'client'; net.code = code; net.lastRx = performance.now(); lobby.myId = id; conn.send({ t: 'hello', name: myName() }); setMsg('已加入房間 ' + code + '，等待房主開始'); renderLobby(); });
+    conn.on('data', onClientData);
+    conn.on('close', () => lostHost('與房主的連線已中斷'));
+  });
+  peer.on('error', err => { clearTimeout(to); bail(err.type === 'peer-unavailable' ? '找不到這個房間（房號錯誤或房主已離開）' : '連線失敗：' + err.type); });
+}
+function lostHost(msg) { if (net.mode !== 'client') return; teardownNet(); resetSolo(); if (game.active) leaveGame(); setMode('solo'); setMsg(msg); }
+function onClientData(d) {
+  net.lastRx = performance.now(); if (!d) return;
+  if (d.t === 'lobby') { lobby.members = d.members; lobby.hostState = d.state; renderLobby(); }
+  else if (d.t === 'full') { setMsg('房間已滿（最多 4 人）'); }
+  else if (d.t === 'start') { const k = Object.keys(d.humans).find(k => d.humans[k].id === lobby.myId); if (k) enterGame(d.scn, d.humans, k); }
+  else if (d.t === 'snap') { if (game.active) onSnap(d.s); }
+  else if (d.t === 'ev') { if (game.active) handleEvent(d.e); }
+  else if (d.t === 'tolobby') { if (game.active) leaveGame(); }
+}
+function startGame() {
+  if (!isHost()) return;
+  for (const m of lobby.members) if (!m.role) m.role = PICK.find(r => !lobby.members.some(x => x.role === r));
+  const humans = {}; for (const m of lobby.members) if (m.role) humans[m.role] = { id: m.id, name: m.name || '玩家' };
+  const scn = makeScenario(), myKey = lobby.members.find(m => m.id === lobby.myId).role;
+  enterGame(scn, humans, myKey); sim = new Sim(scn, { ...humans }, emitEvent);
+  if (net.mode === 'host') { broadcast({ t: 'start', scn, humans }); pushLobby(); }
+}
+function backToLobby() { if (net.mode === 'host') broadcast({ t: 'tolobby' }); leaveGame(); if (net.mode === 'host') pushLobby(); }
+function quit() { if (net.mode === 'client') { teardownNet(); resetSolo(); leaveGame(); setMode('solo'); setMsg('已離開房間'); } else backToLobby(); }
+
+/* ---------- 房主模擬迴圈（用 Worker 計時，分頁在背景也不會停） ---------- */
+let simLast = performance.now(), snapAcc = 0, inAcc = 0, pingAcc = 0;
+function hostTick() {
+  const now = performance.now(); let acc = Math.min(1.5, (now - simLast) / 1000); simLast = now;
+  pingAcc += acc;
+  if (pingAcc >= 2) {   // 心跳：偵測斷線（對方直接關閉分頁時 WebRTC 不一定會通知）
+    pingAcc = 0;
+    if (net.mode === 'host') { broadcast({ t: 'ping' }); for (const [id, c] of [...net.conns]) if (now - c._rx > 7000) { try { c.close(); } catch { } dropClient(id); } }
+    else if (net.mode === 'client') { try { net.hostConn?.send({ t: 'ping' }); } catch { } if (now - net.lastRx > 9000) lostHost('與房主的連線已中斷'); }
+  }
+  if (net.mode === 'client') {   // 客戶端：每 50ms 回報自己的位置
+    inAcc += acc; if (game.active && game.myKey && inAcc >= 0.05 && net.hostConn?.open) { inAcc = 0; try { net.hostConn.send({ t: 'in', x: r2(me.x), z: r2(me.z), r: r2(me.rot) }); } catch { } }
+    return;
+  }
+  if (!sim || !game.active || !isHost()) return;
+  if (window.__pauseAt && sim.t >= window.__pauseAt) return;   // 除錯用
+  const p = sim.players[game.myKey]; p.x = me.x; p.z = me.z; p.rot = me.rot;
+  snapAcc += acc; while (acc > 1e-4) { const dt = Math.min(acc, 1 / 30); sim.step(dt); acc -= dt; }
+  if (net.mode === 'host' && snapAcc >= 0.05) { snapAcc = 0; broadcast({ t: 'snap', s: sim.snap() }); }
+}
+try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' }))); w.onmessage = hostTick; w.onerror = () => setInterval(hostTick, 16); } catch { setInterval(hostTick, 16); }
+
+/* =====================================================================
+   大廳 UI
+   ===================================================================== */
+let uiMode = 'solo';
+function setMode(m) {
+  if (m === uiMode && m !== 'solo') return; uiMode = m;
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  $('#hostBox').hidden = m !== 'host'; $('#joinBox').hidden = m !== 'join';
+  if (m === 'solo') { teardownNet(); resetSolo(); setMsg(''); } else if (m === 'host') { teardownNet(); resetSolo(); hostRoom(); } else { teardownNet(); resetSolo(); setMsg('輸入房主給你的 5 碼房號'); }
+  renderLobby();
+}
+function renderLobby() {
+  const el = $('#roles'); el.innerHTML = '';
+  for (const r of PICK) {
+    const R = ROLES[r], occ = lobby.members.find(m => m.role === r), mine = occ && occ.id === lobby.myId;
+    const b = document.createElement('button'); b.className = 'role' + (mine ? ' mine' : occ ? ' taken' : '');
+    b.innerHTML = `<div class="top"><span class="badge ${R.cls}">${R.job}</span>${R.label}<small style="font-weight:400;color:var(--dim)">${R.name}</small></div><div class="desc">${DESC[r]}</div><div class="who">${occ ? esc(occ.name || '玩家') + (mine ? '（你）' : '') : '電腦'}</div>`;
+    b.onclick = () => { if (occ && !mine) return; if (net.mode === 'client') net.hostConn?.send({ t: 'claim', role: r }); else { lobby.members.find(m => m.id === lobby.myId).role = r; pushLobby(); } };
+    el.appendChild(b);
+  }
+  $('#code').textContent = net.mode === 'host' ? net.code : '-----';
+  const sb = $('#startBtn'), client = net.mode === 'client', waitingHost = uiMode === 'host' && net.mode !== 'host';
+  sb.disabled = client || waitingHost || uiMode === 'join'; sb.textContent = client ? (lobby.hostState === 'game' ? '遊戲進行中，等待下一場…' : '等待房主開始…') : uiMode === 'join' ? '請先加入房間' : net.mode === 'host' ? '開始（全員）' : '開始練習';
+  $('#members').textContent = net.mode === 'solo' ? '' : `房間人數 ${lobby.members.length}/4：` + lobby.members.map(m => m.name || '玩家').join('、');
+}
+function syncOptButtons() { $('#bNum').classList.toggle('on', opt.num); $('#bHint').classList.toggle('on', opt.hint); $('#optNum').checked = opt.num; $('#optHint').checked = opt.hint; }
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.m));
+$('#startBtn').onclick = startGame; $('#again').onclick = startGame; $('#toLobby').onclick = quit; $('#bQuit').onclick = quit;
+$('#joinBtn').onclick = () => joinRoom($('#joinCode').value); $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('#joinCode').value); });
+$('#copy').onclick = () => { navigator.clipboard?.writeText(net.code).then(() => setMsg('已複製房號 ' + net.code), () => { }); };
+$('#optNum').onchange = e => { opt.num = e.target.checked; syncOptButtons(); }; $('#optHint').onchange = e => { opt.hint = e.target.checked; syncOptButtons(); };
+$('#bNum').onclick = () => { opt.num = !opt.num; syncOptButtons(); }; $('#bHint').onclick = () => { opt.hint = !opt.hint; syncOptButtons(); }; $('#bTop').onclick = toggleTop;
+const nmEl = $('#nm'); try { nmEl.value = localStorage.getItem('ifritName') || ''; } catch { }
+nmEl.addEventListener('input', () => { try { localStorage.setItem('ifritName', nmEl.value); } catch { } const m = lobby.members.find(x => x.id === lobby.myId); if (m) m.name = myName(); if (net.mode === 'client') net.hostConn?.send({ t: 'hello', name: myName() }); else pushLobby(); });
+addEventListener('beforeunload', () => { try { net.peer?.destroy(); } catch { } });
+resetSolo(); renderLobby(); syncOptButtons();
+
+/* =====================================================================
+   主迴圈
+   ===================================================================== */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000), time = now / 1000; last = now; lastFrameAt = now;
+  if (game.active) {
+    updLocal(dt);
+    if (isHost()) { if (sim) viewFromSim(); }
+    else viewFromSnaps();
+    const v = view.players[game.myKey]; if (v) { v.x = me.x; v.z = me.z; v.rot = me.rot; }
+    syncScene(dt, time); updHud(dt);
+  } else castAmt = lerp(castAmt, 0, Math.min(1, dt * 3));
+  ifrit.update(time, dt, castAmt, game.active ? view.boss.vis : 1);
+  for (let i = 0; i < EN; i++) { ePos[i * 3 + 1] += eSpd[i] * dt; ePos[i * 3] += Math.sin(time + i) * dt * 0.3; if (ePos[i * 3 + 1] > 24) ePos[i * 3 + 1] = -4; } eGeo.attributes.position.needsUpdate = true;
+  for (const f of flashLights) { if (f.t > 0) { f.t -= dt; f.l.intensity = f.i * Math.max(0, f.t / f.d); } else f.l.intensity = 0; }
+  updParticles(dt); updFx(dt); updCamera(dt, time);
+  renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// 測試用掛鉤
+window.__sim = { Sim, makeScenario, inTankZone, get sim() { return sim; }, snaps, game, view, me, net, lobby, cam, opt, startGame, setMode, joinRoom };
+</script>
+</body>
+</html>
