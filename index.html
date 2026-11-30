@@ -210,16 +210,17 @@ const CORNER_NAME = { 45: 'A 與 B 之間（東北）', 135: 'B 與 C 之間（�
 function makeScenario() {
   const k = Math.floor(Math.random() * 8), th = 180 + 45 * k, bis = th - 112.5;
   const f = ['ST', 'H2', 'D1', 'D2'].sort(() => Math.random() - 0.5);
-  const C = normDeg(k % 2 ? th + 90 : th + 45);                                // 2 號位所在的斜點（火楔 1、2 之間）；電腦坦克預設把王拉到這裡
+  const C = normDeg(k % 2 ? th + 90 : th + 45);                                // 2 號位所在的斜點（火楔 1、2 之間）
+  const Ct = normDeg(k % 2 ? th - 90 : th - 135);                              // 電腦坦克選的安全點：離火楔 3、4 中間最近的斜點（3、4 之中有一根就立在這個斜點上），剛好在 2 號位正對面
   const clones = [Math.random() < 0.5 ? 0 : 180, Math.random() < 0.5 ? 90 : 270]; if (Math.random() < 0.5) clones.reverse();
   return {
-    k, th, bis, C, clones,
+    k, th, bis, C, Ct, clones,
     nails: [th + 135, th, th - 135, th - 90].map(b => polar(NAIL_DIST, b)),
     tankSpot: polar(11.5, bis), stackSpot: polar(2, bis),
     waitSpot: polar(3, C), healSpot: polar(17.7, C),                           // 2 號位放在斜點場邊：站在上面不會被深紅旋風掃到
     d3: [polar(17.6, th + 128), polar(14, th + 162), polar(15.4, th - 153), polar(15.8, th - 115)],   // 左側：火楔1 → 火楔3
     d4: [polar(16.7, th), polar(12.6, th - 36), polar(16.1, th - 79), polar(15.8, th - 110)],          // 右側：火楔2 → 火楔4
-    c2: makeC2(C),
+    c2: makeC2(Ct),
     tether: [f[0], f[1]],
   };
 }
@@ -345,9 +346,9 @@ class Sim {
   /* 深紅旋風：分身從正點直線衝過全場，寬 20m；兩道呈十字，只有斜點場邊安全 */
   /* 01:25 鎖定安全點：坦克當下所在方向最近的斜點（不一定是 2 號位那個），之後所有人的站位都以它為準 */
   lock() {
-    const m = this.players.MT, far = Math.hypot(m.x, m.z) > 6, b = far ? Math.atan2(m.x, -m.z) / D2R : this.scn.C;   // 坦克還沒離開場中央 → 預設 2 號位那個斜點
+    const m = this.players.MT, far = Math.hypot(m.x, m.z) > 6, b = far ? Math.atan2(m.x, -m.z) / D2R : this.scn.Ct;   // 坦克還沒離開場中央 → 預設火楔 3、4 那一側的斜點
     const C = normDeg(Math.round((b - 45) / 90) * 90 + 45); this.c2 = makeC2(C);
-    this.emit({ type: 'lock', C }); this.log(`安全點鎖定：${CORNER_NAME[C]}${far ? '' : '（坦克還在場中央，預設為 2 號位）'} — 其他人依這裡站位`, 'warn');
+    this.emit({ type: 'lock', C }); this.log(`安全點鎖定：${CORNER_NAME[C]}${far ? '' : '（坦克還在場中央，預設為火楔 3、4 那一側）'} — 其他人依這裡站位`, 'warn');
   }
   cyclone(i) {
     const c = this.clones[i], P = this.players, alongX = Math.abs(Math.sin(c.b * D2R)) > 0.5;
@@ -366,7 +367,7 @@ class Sim {
     this.log(ok ? `擊破 火獄之楔${i + 1} — 覺醒層數 ${this.aw}/4` : `擊破 火獄之楔${i + 1}，但它只被地火覆蓋 ${n.stacks} 次，沒有覺醒層數`, ok ? '' : 'bad');
   }
   botTarget(k) {
-    const s = this.scn, t = this.t, P = this.players, c = this.c2 || s.c2;   // 鎖定前先用預設（2 號位那個斜點）
+    const s = this.scn, t = this.t, P = this.players, c = this.c2 || s.c2;   // 鎖定前先用預設（火楔 3、4 那一側的斜點）
     if (FOFF[k]) {
       if (t < 41) return null; const m = P.MT;
       if (t >= 94) {   // 躲深紅旋風：緊貼在坦克的外側（離場中央更遠），坦克站得安全人群就安全
