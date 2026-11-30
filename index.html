@@ -45,7 +45,7 @@
   .prow .hpb { width:46px; height:6px; background:#000; border-radius:3px; overflow:hidden; flex:none; }
   .prow .hpb i { display:block; height:100%; background:#6fd66a; width:100%; }
   .st { font-size:11px; padding:0 5px; border-radius:4px; background:#b0461a; color:#fff; white-space:nowrap; }
-  .st.lock { background:#7a2a8c; } .st.bad { background:#c22; }
+  .st.lock { background:#7a2a8c; } .st.share { background:#e0b020; color:#231a00; font-weight:700; } .st.bad { background:#c22; }
   #right { top:52px; right:14px; width:236px; display:flex; flex-direction:column; gap:8px; }
   #mm { width:236px; height:236px; display:block; }
   #obj { padding:10px 12px; font-size:13px; line-height:1.55; }
@@ -122,13 +122,13 @@
 <div id="lobby" class="overlay">
   <div class="panel">
     <h1>伊弗利特 · 火獄之楔</h1>
-    <p class="sub">絕神兵 P2 伊弗利特（00:36 – 01:38，覺醒前 → 覺醒後前半，一次打完）機制模擬器　·　單人或最多 4 人連線，空位由電腦自動完成機制</p>
+    <p class="sub">絕神兵 P2 伊弗利特（00:36 – 02:10，覺醒前 → 覺醒後，一次打完）機制模擬器　·　單人或最多 4 人連線，空位由電腦自動完成機制</p>
     <div class="row"><label class="t">名稱</label><input type="text" id="nm" maxlength="10" placeholder="你的名字" style="width:160px">
       <div class="tabs" id="modes"><button data-m="solo" class="on">單人練習</button><button data-m="host">建立房間</button><button data-m="join">加入房間</button></div></div>
     <div class="row" id="hostBox" hidden><label class="t">房號</label><span id="code">-----</span><button id="copy">複製</button><span style="color:var(--dim);font-size:13px">把房號給朋友，對方選「加入房間」輸入即可</span></div>
     <div class="row" id="joinBox" hidden><label class="t">房號</label><input type="text" id="joinCode" maxlength="5" placeholder="5 碼房號" style="width:120px;text-transform:uppercase;letter-spacing:3px"><button id="joinBtn">加入</button></div>
     <div class="roles" id="roles"></div>
-    <div class="opts"><label><input type="checkbox" id="optNum" checked> 顯示火楔編號（擊殺順序）</label><label><input type="checkbox" id="optHint"> 顯示建議站位提示</label></div>
+    <div class="opts"><label><input type="checkbox" id="optNum" checked> 顯示火楔編號（擊殺順序）</label><label><input type="checkbox" id="optHint"> 顯示建議站位提示</label><label title="勾選：00:49 與 01:26 兩次熱風都在學者、白魔之間隨機點名，01:43 再點另一位。不勾：兩次都先點學者。連線時由房主決定。"><input type="checkbox" id="optRnd"> 隨機熱風（點名在學者、白魔之間隨機；不勾＝先點學者）</label></div>
     <div class="foot"><button id="startBtn" class="primary">開始練習</button><span id="members" style="font-size:13px;color:var(--dim)"></span></div>
     <p id="lobbyMsg"></p>
   </div>
@@ -152,11 +152,17 @@ const ARENA_R = 20, WALL_R = 19.5;
 const ERUPT_R = 8, ERUPT_DELAY = 3;          // 地火噴發：半徑 / 落下後幾秒爆炸
 const SW_R = 15;                              // 灼熱咆哮（熱風）半徑
 const NAIL_R = 1.5, NAIL_DIST = 10, BOSS_R = 2.8, SPEED = 6;
-const T_START = 33, T_BEGIN = 36, P1_END = 70, T_END = 100;                    // 以攻略時間軸為準（秒）；P1_END = 覺醒前結束
+const T_START = 33, T_BEGIN = 36, P1_END = 70, P3_START = 100, P4_START = 118, T_END = 131;                    // 以攻略時間軸為準（秒）；P1_END = 覺醒前結束
 const DROP_T = [51, 53, 55, 57], PULSE_T = [53, 59, 65], KILL_T = [59.5, 61, 64, 66];
-const DROP2_T = [89, 91, 93, 95], PULSE2_T = [91, 97], CYC_T = [98, 98.5];     // 覺醒後：地火 / 熱風 / 深紅旋風
-const CYC_HALF = 10, CLONE_R = 21.5, DASH_DUR = 0.4, LOCK_T = 85;                            // 深紅旋風：寬 20m 的直線衝鋒
+const DROP2_T = [89, 91, 93, 95], PULSE2_T = [91, 97, 103, 109, 115], CYC_T = [98, 98.5];     // 覺醒後：地火 / 熱風 / 深紅旋風
+const CYC_HALF = 10, CLONE_R = 21.5, DASH_DUR = 0.4, LOCK_T = 85;
+const PULSE3_T = [109, 115, 121, 127], CRUSH_T = [108, 113], CRUSH_R = 6, CRUSH_NEED = 6;   // 01:41 起：第二位治療的熱風 / 烈焰碎擊（點名 → 分攤傷害，需要 6 人）                            // 深紅旋風：寬 20m 的直線衝鋒
 const D2R = Math.PI / 180;
+/* 01:59 起的四連衝：4 隻伊弗利特（1 本體 + 3 分身）照火楔擊殺順序各衝一次；本體衝完 2 秒後追加十字火焰（和它的衝鋒線夾 45°，寬 10m）。
+   攻略建議這裡開疾跑，所以 02:04 起所有人自動加速 */
+const CYC4_T = [125, 126, 127, 128], CROSS_DELAY = 2, CROSS_HALF = 5, SPRINT_T = 124, SPRINT = 1.3;
+const D4_START = (() => { const d = (CYC_HALF + 0.6) * Math.SQRT2, r = 18.4, x = (-d + Math.sqrt(2 * r * r - d * d)) / 2; return { x, y: x + d }; })();   // 起跑點：貼著第 1 道衝鋒範圍的邊緣（區域座標，見 d4pt）
+const D4_RUN = CYC_HALF + 0.6 + CROSS_HALF + 0.8;   // 要跑 90° 的情況：穿過第 1 道的範圍，再越過十字火焰的那一條
 const FONT = '"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif';
 
 const ROLES = {
@@ -174,12 +180,13 @@ const PICK = ['MT', 'H1', 'D3', 'D4'];
 const CLS = { tank: '#2f6fe0', heal: '#2e9e48', dps: '#e0436a' };
 const INIT = { MT: [0, 4.6], ST: [1.4, -3.3], H1: [-0.4, -3.1], H2: [-1.6, -3.9], D1: [0.9, -4.6], D2: [-0.8, -4.8], D3: [0.2, -4.0], D4: [2.1, -4.4] };
 const FOFF = { ST: [1.5, 0.5], H2: [-1.3, 0.9], D1: [0.9, -1.4], D2: [-1.0, -1.2] };   // 跟著坦克走的四人
+const FOFF_H1 = [0.2, 1.8], OTHER_H = { H1: 'H2', H2: 'H1' };                          // 學者沒帶熱風、改跟人群時的位置；另一位治療
 const BACK = { H1: [-0.3, 1.7], D3: [1.9, -0.7], D4: [0.1, -2.0] };
 const DESC = {
-  MT: '前半：站到 火楔3、4 之間，再帶人群回中央。後半：自己選一個斜點場邊當安全點（01:25 鎖定），帶人群躲兩道深紅旋風。',
-  H1: '前後半各被點名一次「熱風」，都要遠離所有人；爆到別人就失敗。',
-  D3: '前半：4 圈地火依序蓋住 火楔1、火楔3。後半：再引導 4 圈地火，不能炸到人。',
-  D4: '前半：4 圈地火依序蓋住 火楔2、火楔4。後半：再引導 4 圈地火，不能炸到人。',
+  MT: '前半：站到 火楔3、4 之間，再帶人群回中央。後半：自己選一個斜點場邊當安全點（01:25 鎖定），帶人群躲兩道深紅旋風，最後 6 人一起分攤 烈焰碎擊，再躲過四連衝。',
+  H1: '被點名「熱風」時遠離所有人（後段還要避開另一位被點名的治療），爆到別人就失敗。預設每次都先點你；勾「隨機熱風」則在你和白魔之間隨機，沒點到就留在人群裡。最後躲四連衝（帶著熱風時在人群正對面）。',
+  D3: '前半：4 圈地火依序蓋住 火楔1、火楔3。後半：再引導 4 圈地火（不能炸到人），躲完旋風後留在人群分攤 烈焰碎擊，最後躲四連衝。',
+  D4: '前半：4 圈地火依序蓋住 火楔2、火楔4。後半：再引導 4 圈地火（不能炸到人），躲完旋風後留在人群分攤 烈焰碎擊，最後躲四連衝。',
 };
 
 const $ = s => document.querySelector(s);
@@ -206,18 +213,37 @@ function makeC2(C) {
   };
 }
 const normDeg = d => ((d % 360) + 360) % 360;
+/* 點到「通過場中央、方位 b 的直線」的距離（衝鋒範圍判定用） */
+const laneDist = (p, b) => Math.abs(p.x * Math.cos(b * D2R) + p.z * Math.sin(b * D2R));
+/* 四連衝的站位用區域座標描述：以第 4 道衝鋒線的一端（方位 th+90，也就是第 1 隻逆時針 45° 的場邊）為基準，
+   x = 順時針方向、y = 朝場外。side = -1 是正對面那一組：衝鋒線都通過場中央，所以兩邊對稱、一樣安全 */
+function d4pt(scn, x, y, side = 1) { const o = polar(1, scn.th + 90), c = polar(1, scn.th + 180); return { x: (o.x * y + c.x * x) * side, z: (o.z * y + c.z * x) * side }; }
+/* 第 i 個人（0 = 最外側）在四連衝的三個位置：st 起跑點、mid 第 1 道衝過後要趕到的點、end 最後停的點。
+   衝鋒線每道順時針轉 45°，所以人也順時針跑：本體是第 1、3 隻 → 跑 45°；第 2、4 隻 → 跑 90°（終點和本體同為正點或同為斜點） */
+function d4plan(scn, i, side) {
+  const st = { x: D4_START.x - 0.283 * i, y: D4_START.y - 0.283 * i }, run90 = scn.real % 2 === 1, r = 18.2 - 0.4 * i;
+  const mid = run90 ? { x: st.x + D4_RUN * Math.SQRT1_2, y: st.y - D4_RUN * Math.SQRT1_2 } : { x: r * Math.SQRT1_2, y: r * Math.SQRT1_2 };
+  const end = run90 ? { x: 17.8 - 0.4 * i, y: i % 2 ? 0.35 : -0.35 } : mid;
+  return { st: d4pt(scn, st.x, st.y, side), mid: d4pt(scn, mid.x, mid.y, side), end: d4pt(scn, end.x, end.y, side) };
+}
+/* 01:41 起兩位熱風治療的站位：人群左後、右後的場邊。B = 01:41 當下人群（坦克）所在的方位，不一定是攻略圖上的位置 */
+const makeC3 = B => ({ B, healB: polar(18.3, B - 126.4), heal3: polar(18.3, B + 125.5) });
 const CORNER_NAME = { 45: 'A 與 B 之間（東北）', 135: 'B 與 C 之間（東南）', 225: 'C 與 D 之間（西南）', 315: 'D 與 A 之間（西北）' };
-function makeScenario() {
+/* rnd = 「隨機熱風」：00:49 與 01:26 兩次點名各自在學者、白魔之間隨機；沒勾就兩次都先點學者（玩家能操控的那位治療）。
+   01:43 那次一律點 01:26 沒被點到的另一位 */
+function makeScenario(rnd = false) {
   const k = Math.floor(Math.random() * 8), th = 180 + 45 * k, bis = th - 112.5;
+  const pickH = () => rnd && Math.random() < 0.5 ? 'H2' : 'H1';
   const f = ['ST', 'H2', 'D1', 'D2'].sort(() => Math.random() - 0.5);
   const C = normDeg(k % 2 ? th + 90 : th + 45);                                // 2 號位所在的斜點（火楔 1、2 之間）
   const Ct = normDeg(k % 2 ? th - 90 : th - 135);                              // 電腦坦克選的安全點：離火楔 3、4 中間最近的斜點（3、4 之中有一根就立在這個斜點上），剛好在 2 號位正對面
   const clones = [Math.random() < 0.5 ? 0 : 180, Math.random() < 0.5 ? 90 : 270]; if (Math.random() < 0.5) clones.reverse();
   return {
-    k, th, bis, C, Ct, clones,
+    k, th, bis, C, Ct, clones, rnd: !!rnd, sw: [pickH(), pickH()],
+    nb: [th + 135, th, th - 135, th - 90].map(normDeg), real: Math.floor(Math.random() * 4),   // nb = 4 個火楔的方位（照擊殺順序）；real = 四連衝時本體是第幾隻（0~3）
     nails: [th + 135, th, th - 135, th - 90].map(b => polar(NAIL_DIST, b)),
     tankSpot: polar(11.5, bis), stackSpot: polar(2, bis),
-    waitSpot: polar(3, C), healSpot: polar(17.7, C),                           // 2 號位放在斜點場邊：站在上面不會被深紅旋風掃到
+    waitSpot: polar(3, C), waitSpot2: polar(3.2, C + 32), healSpot: polar(17.7, C),                           // 2 號位放在斜點場邊：站在上面不會被深紅旋風掃到
     d3: [polar(17.6, th + 128), polar(14, th + 162), polar(15.4, th - 153), polar(15.8, th - 115)],   // 左側：火楔1 → 火楔3
     d4: [polar(16.7, th), polar(12.6, th - 36), polar(16.1, th - 79), polar(15.8, th - 110)],          // 右側：火楔2 → 火楔4
     c2: makeC2(Ct),
@@ -235,12 +261,14 @@ function nailHp(i, t) { if (t < 45) return 1; if (t >= KILL_T[i]) return 0; retu
    ===================================================================== */
 class Sim {
   constructor(scn, humans, emit) {
+    if (!scn.sw) scn.sw = ['H1', 'H1'];
+    if (!scn.nb) { scn.nb = [scn.th + 135, scn.th, scn.th - 135, scn.th - 90].map(normDeg); scn.real = 0; }
     this.scn = scn; this.humans = humans; this.emit = emit; this.t = T_START;
     this.players = {};
     for (const k of ORDER) this.players[k] = { key: k, x: INIT[k][0], z: INIT[k][1], rot: k === 'MT' ? Math.PI : 0, kb: null, mv: false };
     this.boss = { x: 0, z: 0, rot: 0, vis: 1, aw: 0 }; this.clones = null; this.c2 = null;
     this.cast = null; this.nails = scn.nails.map(n => ({ x: n.x, z: n.z, state: 0, stacks: 0 }));
-    this.aoes = []; this.aid = 1; this.sw = null; this.teth = null; this.aw = 0; this.done = false;
+    this.aoes = []; this.aid = 1; this.sw = null; this.sw2 = null; this.crush = null; this.c3 = null; this.hs = {}; this.d4 = null; this.cross = null; this.teth = null; this.aw = 0; this.done = false;
     this.res = {}; for (const k of ORDER) this.res[k] = { ok: true, reasons: [], codes: {} };
     this.tl = []; this.ti = 0; this.build();
   }
@@ -254,13 +282,13 @@ class Sim {
   at(t, fn) { this.tl.push([t, fn]); }
   build() {
     const s = this;
-    s.at(36, () => { s.cast = { n: '火獄之楔', t0: 36, t1: 40 }; s.log('伊弗利特 召喚 火獄之楔'); });
+    s.at(36, () => { s.cast = { n: '火獄之楔', t0: 36, t1: 40 }; s.log('伊弗利特 召喚 火獄之楔'); if (s.scn.rnd) s.log('隨機熱風：每次點名在 學者、白魔 之間隨機', 'warn'); });
     s.at(40, () => { s.nails.forEach(n => n.state = 1); s.emit({ type: 'nailup' }); });
     s.at(41, () => s.log('4 個火獄之楔出現（2 正點 + 2 斜點，等腰梯形）', 'warn'));
     s.at(45, () => { s.teth = s.scn.tether; s.log(`火獄之鎖：${s.nm(s.teth[0])} 與 ${s.nm(s.teth[1])} 被連線`); });
     s.at(47, () => { s.cast = { n: '灼熱咆哮', t0: 47, t1: 49 }; });
     s.at(49, () => {
-      s.sw = { key: 'H1', t0: 49, t1: 65.3 }; s.log(`灼熱咆哮：${s.nm('H1')} 被點名「熱風」— 遠離人群！`, 'warn');
+      const k = s.scn.sw[0]; s.sw = { key: k, t0: 49, t1: 65.3 }; s.emit({ type: 'sw', key: k, n: 0 }); s.log(`灼熱咆哮：${s.nm(k)} 被點名「熱風」— 遠離人群！`, 'warn');
       s.cast = { n: '地火噴發', t0: 49, t1: 51 };
     });
     for (const t of [49, 51, 53]) s.at(t, () => { if (!inTankZone(s.scn, s.players.MT)) s.fail('MT', 'zone', '判定時沒有站在 火獄之楔3 與 4 之間'); });
@@ -284,7 +312,7 @@ class Sim {
       s.log('地獄之火炎 — 坦克選一個斜點場邊當安全點（01:25 鎖定）', 'warn');
     });
     s.at(84, () => { s.cast = { n: '灼熱咆哮', t0: 84, t1: 86 }; });
-    s.at(86, () => { s.sw = { key: 'H1', t0: 86, t1: 116 }; s.log(`灼熱咆哮（覺醒）：${s.nm('H1')} 被點名「熱風」— 到人群的正對面！`, 'warn'); });
+    s.at(86, () => { const k = s.scn.sw[1]; s.sw = { key: k, t0: 86, t1: 116 }; s.emit({ type: 'sw', key: k, n: 1 }); s.log(`灼熱咆哮（覺醒）：${s.nm(k)} 被點名「熱風」— 到人群的正對面！`, 'warn'); });
     s.at(87, () => { s.cast = { n: '地火噴發', t0: 87, t1: 89 }; });
     s.at(LOCK_T, () => s.lock());
     DROP2_T.forEach((t, i) => s.at(t, () => s.drop(i)));
@@ -294,21 +322,48 @@ class Sim {
       s.log('2 個伊弗利特分身出現在場邊 — 準備躲深紅旋風', 'warn');
     });
     CYC_T.forEach((t, i) => s.at(t, () => s.cyclone(i)));
+    /* ---- 01:41 ~ 01:58：第二位治療的熱風 + 烈焰碎擊分攤 ---- */
+    s.at(101, () => { s.lock3(); s.cast = { n: '灼熱咆哮', t0: 101, t1: 103 }; });
+    s.at(103, () => { const k = OTHER_H[s.scn.sw[1]]; s.sw2 = { key: k, t0: 103, t1: 133 }; s.emit({ type: 'sw', key: k, n: 2 }); s.log(`灼熱咆哮：${s.nm(k)} 也被點名「熱風」— 兩位治療都要遠離人群，也要彼此分開`, 'warn'); });
+    PULSE3_T.forEach((t, i) => s.at(t, () => s.pulse(i, s.sw2)));
+    s.at(CRUSH_T[0], () => s.crushMark());
+    s.at(CRUSH_T[1], () => s.crushHit());
+    s.at(116, () => { const k = s.sw ? s.sw.key : s.scn.sw[1]; s.sw = null; s.log(`${s.nm(k)} 的熱風消失，可以回人群`); });
+    s.at(118, () => { s.boss.vis = 0; s.log('伊弗利特 消失，不可選中'); });
+    /* ---- 01:59 ~ 02:10：四連衝（衝鋒順序 = 火楔擊殺順序）+ 本體的十字火焰 ---- */
+    s.at(119, () => {
+      s.clones = s.scn.nb.map((b, i) => ({ b, t0: 119, td: CYC4_T[i], real: i === s.scn.real ? 1 : 0 }));
+      s.lock4(); s.emit({ type: 'clones', bs: s.scn.nb });
+      s.log('伊弗利特 本體與 3 個分身出現在 4 個火楔的方位 — 找出本體（藍色火焰）在正點還是斜點', 'warn');
+    });
+    s.at(121, () => { s.cast = { n: '深紅旋風', t0: 121, t1: CYC4_T[0] }; });
+    s.at(SPRINT_T, () => { s.emit({ type: 'sprint' }); s.log('全員開疾跑'); });
+    CYC4_T.forEach((t, i) => s.at(t, () => s.dash4(i)));
+    s.at(CYC4_T[s.scn.real] + CROSS_DELAY, () => s.crossFlame());
     s.at(T_END + 0.5, () => {
       s.done = true;
       s.emit({ type: 'result', aw: s.aw, rows: PICK.map(k => ({ key: k, human: !!s.humans[k], name: s.humans[k]?.name || '', ok: s.res[k].ok, reasons: s.res[k].reasons })) });
     });
     s.tl.sort((a, b) => a[0] - b[0]);
   }
-  /* 地火噴發：點名離伊弗利特最遠的 2 名非熱風玩家 */
+  /* 地火噴發：點名離伊弗利特最遠的 2 名非熱風玩家。
+     覺醒前（第一階段）只在第 1 圈選人，選到誰就鎖定，後面 3 圈不管誰走到哪都不換人；覺醒後維持每圈重選 */
   drop(i) {
-    const b = this.boss, P = this.players;
-    const c = ORDER.filter(k => !(this.sw && this.sw.key === k)).map(k => ({ k, d: Math.hypot(P[k].x - b.x, P[k].z - b.z) })).sort((a, z) => z.d - a.d);
-    const tg = [c[0].k, c[1].k];
+    const b = this.boss, P = this.players, p1 = this.t < P1_END, locked = p1 && i > 0 && this.erTg;
+    let tg = locked ? this.erTg : null;
+    if (!tg) {
+      const c = ORDER.filter(k => !(this.sw && this.sw.key === k)).map(k => ({ k, d: Math.hypot(P[k].x - b.x, P[k].z - b.z) })).sort((a, z) => z.d - a.d);
+      tg = [c[0].k, c[1].k];
+      if (p1) { this.erTg = tg; this.log(`地火噴發點名：${tg.map(k => this.nm(k)).join('、')}（4 圈都落在這兩人腳下，不會換人）`, tg.every(k => k === 'D3' || k === 'D4') ? '' : 'bad'); }
+    }
     for (const k of tg) this.aoes.push({ id: this.aid++, x: r2(P[k].x), z: r2(P[k].z), r: ERUPT_R, t0: this.t, t1: this.t + ERUPT_DELAY, owner: k, n: i });
     const wrong = tg.filter(k => k !== 'D3' && k !== 'D4').map(k => this.nm(k)).join('、');
-    for (const role of ['D3', 'D4']) if (!tg.includes(role)) {
-      if (this.humans[role]) this.fail(role, 'target', `第 ${i + 1} 次地火沒有點到你 — 你不是離伊弗利特最遠的兩人之一（點到了 ${wrong}）`);
+    // 隨機熱風時，沒被點名的真人治療如果自己跑太遠，地火會點到他身上 → 算他的，不算坦克或 D3、D4 的
+    const stray = tg.filter(k => OTHER_H[k] && this.humans[k]);
+    if (!locked) for (const k of stray) this.fail(k, 'ertake', p1 ? '地火點到你身上（4 圈都不會換人）— 沒被點名熱風時要留在人群裡，別離伊弗利特太遠' : `第 ${i + 1} 圈地火點到你身上 — 沒帶熱風時要留在人群裡，別離伊弗利特太遠`);
+    if (!locked && !stray.length) for (const role of ['D3', 'D4']) if (!tg.includes(role)) {
+      const why = p1 ? `地火點名時你不是離伊弗利特最遠的兩人之一（點到了 ${wrong}，4 圈都不會換人）` : `第 ${i + 1} 次地火沒有點到你 — 你不是離伊弗利特最遠的兩人之一（點到了 ${wrong}）`;
+      if (this.humans[role]) this.fail(role, 'target', why);
       else this.fail('MT', 'bosspos', `伊弗利特被拉到錯誤位置，地火點到了 ${wrong}`);
     }
     this.emit({ type: 'drop', i, keys: tg });
@@ -322,26 +377,26 @@ class Sim {
       this.emit({ type: 'hit', key: v, n: 38000 + Math.floor(Math.random() * 6000) });
       if (v === o) { this.fail(o, 'erself', '被自己的地火噴發炸到（放圈後 3 秒內要離開）'); continue; }
       this.fail(v, 'erhit', '被地火噴發擊中');
-      if (!this.humans[o] && FOFF[v]) crowd.push(this.nm(v));
+      if (!this.humans[o] && this.inCrowd(v)) crowd.push(this.nm(v));
     }
     if (others.length) { this.fail(o, 'erother', `你的地火噴發炸到了 ${others.map(k => this.nm(k)).join('、')}`); this.log(`地火噴發擊中 ${others.map(k => this.nm(k)).join('、')}`, 'bad'); }
     if (crowd.length) this.fail('MT', 'crowder', `跟著你的人群（${crowd.join('、')}）被地火噴發擊中`);
   }
   /* 熱風：每 6 秒一跳，擊中其他人會擊退 */
-  pulse(i) {
-    if (!this.sw) return; const P = this.players, h = P[this.sw.key], o = this.sw.key;
+  pulse(i, w = this.sw) {
+    if (!w) return; const P = this.players, o = w.key, h = P[o], who = ROLES[o].name;
     this.emit({ type: 'swp', x: r2(h.x), z: r2(h.z), r: SW_R, i });
     const vic = ORDER.filter(k => k !== o && Math.hypot(P[k].x - h.x, P[k].z - h.z) <= SW_R), crowd = [];
     for (const v of vic) {
       this.emit({ type: 'hit', key: v, n: 21000 + Math.floor(Math.random() * 4000) });
       let dx = P[v].x - h.x, dz = P[v].z - h.z, d = Math.hypot(dx, dz) || 1; dx = dx / d * 8; dz = dz / d * 8;
       if (this.humans[v]) this.emit({ type: 'kb', key: v, dx: r2(dx), dz: r2(dz) }); else P[v].kb = { vx: dx / 0.35, vz: dz / 0.35, t: 0.35 };
-      this.fail(v, 'swhit', '被熱風擊中（離被點名的治療太近）');
-      if (!this.humans[o] && FOFF[v]) crowd.push(this.nm(v));
+      this.fail(v, 'swhit' + o, `被${who}的熱風擊中（離被點名的治療太近）`);
+      if (!this.humans[o] && this.inCrowd(v)) crowd.push(this.nm(v));
     }
-    if (vic.length) { this.fail(o, 'swother', `熱風炸到了 ${vic.map(k => this.nm(k)).join('、')}`); this.log(`熱風擊中 ${vic.map(k => this.nm(k)).join('、')}`, 'bad'); }
-    else this.log(`熱風第 ${i + 1} 跳 — 沒有擊中其他人`, 'good');
-    if (crowd.length) this.fail('MT', 'crowdsw', `跟著你的人群（${crowd.join('、')}）被熱風擊中`);
+    if (vic.length) { this.fail(o, 'swother', `熱風炸到了 ${vic.map(k => this.nm(k)).join('、')}`); this.log(`${who}的熱風擊中 ${vic.map(k => this.nm(k)).join('、')}`, 'bad'); }
+    else this.log(`${who}的熱風第 ${i + 1} 跳 — 沒有擊中其他人`, 'good');
+    if (crowd.length) this.fail('MT', 'crowdsw', `跟著你的人群（${crowd.join('、')}）被${who}的熱風擊中`);
   }
   /* 深紅旋風：分身從正點直線衝過全場，寬 20m；兩道呈十字，只有斜點場邊安全 */
   /* 01:25 鎖定安全點：坦克當下所在方向最近的斜點（不一定是 2 號位那個），之後所有人的站位都以它為準 */
@@ -356,31 +411,115 @@ class Sim {
     const vic = ORDER.filter(k => Math.abs(alongX ? P[k].z : P[k].x) <= CYC_HALF), crowd = [];
     for (const v of vic) {
       this.emit({ type: 'hit', key: v, n: 70000 + Math.floor(Math.random() * 9000) });
-      this.fail(v, 'cyc' + i, `被第 ${i + 1} 道深紅旋風擊中`); if (FOFF[v]) crowd.push(this.nm(v));
+      this.fail(v, 'cyc' + i, `被第 ${i + 1} 道深紅旋風擊中`); if (this.inCrowd(v)) crowd.push(this.nm(v));
     }
     if (crowd.length) this.fail('MT', 'crowdcyc' + i, `跟著你的人群（${crowd.join('、')}）被第 ${i + 1} 道深紅旋風擊中`);
     this.log(vic.length ? `深紅旋風擊中 ${vic.map(k => this.nm(k)).join('、')}` : `深紅旋風第 ${i + 1} 道 — 全員躲開`, vic.length ? 'bad' : 'good');
+  }
+  /* 01:59：人群（坦克）離哪一個起跑點近，就從那一側起跑；帶熱風的治療去正對面 */
+  lock4() {
+    const m = this.players.MT, w = d4pt(this.scn, D4_START.x, D4_START.y);
+    this.d4 = { side: m.x * w.x + m.z * w.z >= 0 ? 1 : -1 }; this.emit({ type: 'lock4', side: this.d4.side });
+  }
+  /* 四連衝的其中一道：通過場中央的直線，寬 20m */
+  dash4(i) {
+    const c = this.clones[i], P = this.players, vic = ORDER.filter(k => laneDist(P[k], c.b) <= CYC_HALF), who = c.real ? '（本體）' : '';
+    this.emit({ type: 'cyc', b: c.b });
+    for (const v of vic) { this.emit({ type: 'hit', key: v, n: 70000 + Math.floor(Math.random() * 9000) }); this.fail(v, 'dash' + i, `被四連衝的第 ${i + 1} 道深紅旋風擊中`); }
+    this.log(vic.length ? `深紅旋風第 ${i + 1} 道${who}擊中 ${vic.map(k => this.nm(k)).join('、')}` : `深紅旋風第 ${i + 1} 道${who} — 全員躲開`, vic.length ? 'bad' : 'good');
+    if (c.real) { this.cross = { b: c.b, t0: this.t, t1: this.t + CROSS_DELAY }; this.log(`本體衝過 — ${CROSS_DELAY} 秒後追加十字火焰`, 'warn'); }
+  }
+  /* 十字火焰：本體衝完後追加的兩道，和它的衝鋒線夾 45° */
+  crossFlame() {
+    const c = this.cross; if (!c) return; this.cross = null;
+    const P = this.players, vic = ORDER.filter(k => laneDist(P[k], c.b + 45) <= CROSS_HALF || laneDist(P[k], c.b - 45) <= CROSS_HALF);
+    this.emit({ type: 'cross', b: c.b });
+    for (const v of vic) { this.emit({ type: 'hit', key: v, n: 68000 + Math.floor(Math.random() * 6000) }); this.fail(v, 'cross', '被 十字火焰 擊中（本體衝完 2 秒後追加，和它的衝鋒線夾 45°）'); }
+    this.log(vic.length ? `十字火焰擊中 ${vic.map(k => this.nm(k)).join('、')}` : '十字火焰 — 全員躲開', vic.length ? 'bad' : 'good');
+  }
+  /* 跟著坦克走的人：戰士、龍騎、忍者；電腦治療沒帶熱風、跟著人群的時候也算；01:41 起電腦 D3、D4 也貼著坦克等分攤。
+     四連衝時大家各自躲，不再算「人群」 */
+  inCrowd(k) {
+    if (this.d4) return false;
+    if (OTHER_H[k]) return !this.humans[k] && !this.hplan(k);
+    if (FOFF[k]) return true;
+    return (k === 'D3' || k === 'D4') && !this.humans[k] && this.t >= 101;
+  }
+  crowdPos(i) {   // 緊貼在坦克外側（離場中央更遠）的隊形，i 越大站得越外面
+    const m = this.players.MT, r = Math.hypot(m.x, m.z) || 1, ro = 0.45 + i * 0.22, to = (i % 2 ? 1 : -1) * 0.3;
+    return { x: m.x + m.x / r * ro - m.z / r * to, z: m.z + m.z / r * ro + m.x / r * to };
+  }
+  /* 01:41：以坦克（人群）當下的位置為準，決定兩位熱風治療的站位 */
+  lock3() {
+    const m = this.players.MT, B = Math.hypot(m.x, m.z) > 6 ? Math.atan2(m.x, -m.z) / D2R : (this.c2 || this.scn.c2).C;
+    this.c3 = makeC3(B); this.emit({ type: 'lock3', B: r2(B) });
+  }
+  /* 烈焰碎擊：隨機點名 1 名 DPS，5 秒後造成分攤傷害；要有 6 人一起吃（兩位治療帶著熱風，不會來） */
+  crushMark() {
+    const k = ['D1', 'D2', 'D3', 'D4'][Math.floor(Math.random() * 4)];
+    this.crush = { key: k, t0: CRUSH_T[0], t1: CRUSH_T[1] }; this.cast = { n: '烈焰碎擊', t0: CRUSH_T[0], t1: CRUSH_T[1] };
+    this.emit({ type: 'crush', key: k }); this.log(`烈焰碎擊：${this.nm(k)} 被點名分攤 — ${CRUSH_NEED} 人一起吃`, 'warn');
+  }
+  crushHit() {
+    const c = this.crush; if (!c) return; this.crush = null;
+    const P = this.players, tg = P[c.key], near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) <= CRUSH_R;
+    const inR = ORDER.filter(k => near(P[k], tg)), n = inR.length, ok = n >= CRUSH_NEED;
+    this.emit({ type: 'crushhit', x: r2(tg.x), z: r2(tg.z), n });
+    for (const k of inR) this.emit({ type: 'hit', key: k, n: Math.round(90000 / n) + Math.floor(Math.random() * 800) });
+    const tgHuman = !!this.humans[c.key], tgWithTank = inR.includes('MT');
+    if (!ok) this.fail(c.key, 'crush', `你被點名 烈焰碎擊，但只有 ${n} 人一起分攤（需要 ${CRUSH_NEED} 人）— 要待在人群裡`);
+    for (const k of ['MT', 'D3', 'D4']) {
+      if (k === c.key || inR.includes(k)) continue;
+      // 被點名的真人自己離開了人群（不在坦克旁）→ 算他的，不算留在人群裡的人
+      if (tgHuman && !tgWithTank && (k === 'MT' || near(P[k], P.MT))) continue;
+      this.fail(k, 'crush', '沒有和人群一起分攤 烈焰碎擊');
+    }
+    this.log(ok ? `烈焰碎擊：${n} 人分攤 — 成功` : `烈焰碎擊：只有 ${n} 人分攤（需要 ${CRUSH_NEED} 人）— 詛咒之炎${n === 5 ? '會跳 1 次' : '持續 30 秒，大量死亡'}`, ok ? 'good' : 'bad');
   }
   kill(i) {
     const n = this.nails[i]; if (n.state !== 1) return; n.state = 2; const ok = n.stacks >= 2; if (ok) this.aw++;
     this.emit({ type: 'nailkill', i, ok });
     this.log(ok ? `擊破 火獄之楔${i + 1} — 覺醒層數 ${this.aw}/4` : `擊破 火獄之楔${i + 1}，但它只被地火覆蓋 ${n.stacks} 次，沒有覺醒層數`, ok ? '' : 'bad');
   }
+  /* 跟著坦克走的位置。01:34 起緊貼在坦克外側：坦克站得安全人群就安全 */
+  followPos(k) {
+    const m = this.players.MT, o = FOFF[k] || FOFF_H1;
+    return this.t >= 94 ? this.crowdPos(k === 'H1' ? 6 : Object.keys(FOFF).indexOf(k)) : { x: m.x + o[0], z: m.z + o[1] };
+  }
+  /* 兩位治療的電腦走位。熱風點到誰由場景決定：scn.sw = [00:49 那次, 01:26 那次]，01:43 點另一位。
+     被點名的照熱風路線走，沒被點名的跟人群（回傳 null）。點名前的待命位置不看點到誰，所以不會提前露餡：
+     學者在場中央待命；白魔跟著人群，只有隨機熱風的 00:49 那次也到場中央待命 */
+  hplan(k) {
+    const s = this.scn, t = this.t, c = this.c2 || s.c2, h1 = k === 'H1', [a1, a2] = s.sw;
+    if (t < 49.2) return h1 ? s.waitSpot : s.rnd && s.waitSpot2 ? s.waitSpot2 : null;   // 隨機熱風時白魔也先到場中央待命：從人群出發會來不及在第 1 跳前離開詩人、召喚
+    if (t < 65.4) return k === a1 ? s.healSpot : null;
+    if (t < LOCK_T) return h1 ? { x: s.stackSpot.x + BACK.H1[0], z: s.stackSpot.z + BACK.H1[1] } : null;
+    if (t < 86.2) return h1 ? c.healWait : null;
+    if (t < 101 || !this.c3) return k === a2 ? c.heal : null;
+    if (k === a2) return t < 116.2 ? this.spot3(k) : null;      // 01:26 被點名的：熱風到 01:56 結束才回人群
+    return t < 103.2 ? null : this.spot3(k);                    // 01:43 被點名的：到練習結束都帶著熱風
+  }
+  /* 01:41 起兩位熱風治療各站人群後方的一側。先被點名的預設站 healB；另一位是真人時，後被點名的電腦挑離他比較遠的那一側 */
+  spot3(k) {
+    if (!this.hs[k]) {
+      const o = OTHER_H[k], a = this.c3.heal3, b = this.c3.healB, p = this.players[o];
+      this.hs[k] = this.hs[o] ? (this.hs[o] === a ? b : a) : k === this.scn.sw[1] ? b
+        : this.humans[o] && Math.hypot(p.x - a.x, p.z - a.z) + 1 < Math.hypot(p.x - b.x, p.z - b.z) ? b : a;
+    }
+    return this.hs[k];
+  }
   botTarget(k) {
     const s = this.scn, t = this.t, P = this.players, c = this.c2 || s.c2;   // 鎖定前先用預設（火楔 3、4 那一側的斜點）
-    if (FOFF[k]) {
-      if (t < 41) return null; const m = P.MT;
-      if (t >= 94) {   // 躲深紅旋風：緊貼在坦克的外側（離場中央更遠），坦克站得安全人群就安全
-        const r = Math.hypot(m.x, m.z) || 1, i = Object.keys(FOFF).indexOf(k), ro = 0.45 + i * 0.22, to = (i % 2 ? 1 : -1) * 0.3;
-        return { x: m.x + m.x / r * ro - m.z / r * to, z: m.z + m.z / r * ro + m.x / r * to };
-      }
-      return { x: m.x + FOFF[k][0], z: m.z + FOFF[k][1] };
+    if (this.d4 && t >= 119.2) {   // 四連衝：各自照跑法躲，不再跟著坦克；帶熱風的治療在正對面跑同一套
+      const sw = !!this.sw2 && this.sw2.key === k, i = sw ? 0 : ORDER.filter(q => !(this.sw2 && this.sw2.key === q)).indexOf(k), pl = d4plan(s, i, this.d4.side * (sw ? -1 : 1));
+      return t < CYC4_T[0] + 0.02 ? pl.st : t < CYC4_T[3] + 0.1 ? pl.mid : pl.end;
     }
+    if (OTHER_H[k]) return t < 41 ? null : this.hplan(k) || this.followPos(k);
+    if (FOFF[k]) return t < 41 ? null : this.followPos(k);
     const back = o => ({ x: s.stackSpot.x + o[0], z: s.stackSpot.z + o[1] });
     if (k === 'MT') return t < 42 ? null : t < 55 ? s.tankSpot : t < 80 ? s.stackSpot : c.tank;
-    if (k === 'H1') return t < 41 ? null : t < 49.2 ? s.waitSpot : t < 65.4 ? s.healSpot : t < LOCK_T ? back(BACK.H1) : t < 86.2 ? c.healWait : c.heal;
     const d = k === 'D3' ? s.d3 : s.d4, e = k === 'D3' ? c.d3 : c.d4;
-    if (t >= LOCK_T) return t < 89 ? e[0] : t < 91 ? e[1] : t < 93 ? e[2] : t < 95 ? e[3] : k === 'D3' ? c.join3 : c.join4;
+    if (t >= LOCK_T) return t < 89 ? e[0] : t < 91 ? e[1] : t < 93 ? e[2] : t < 95 ? e[3] : t >= 101 ? this.crowdPos(k === 'D3' ? 4 : 5) : k === 'D3' ? c.join3 : c.join4;   // 01:41 起貼著坦克等分攤
     return t < 44 ? null : t < 51 ? d[0] : t < 53 ? d[1] : t < 55 ? d[2] : t < 57 ? d[3] : back(BACK[k]);
   }
   step(dt) {
@@ -396,7 +535,7 @@ class Sim {
         const tg = this.botTarget(k); let moved = false;
         if (tg) {
           const dx = tg.x - p.x, dz = tg.z - p.z, d = Math.hypot(dx, dz);
-          if (d > (p.mv ? 0.06 : (FOFF[k] ? 0.4 : 0.06))) { const st = Math.min(SPEED * dt, d); p.x += dx / d * st; p.z += dz / d * st; p.rot = Math.atan2(dx, dz); moved = true; }
+          if (d > (p.mv || this.d4 ? 0.06 : (FOFF[k] || k === 'H1' && !this.hplan(k) ? 0.4 : 0.06))) { const st = Math.min(SPEED * (t >= SPRINT_T ? SPRINT : 1) * dt, d); p.x += dx / d * st; p.z += dz / d * st; p.rot = Math.atan2(dx, dz); moved = true; }
         }
         p.mv = moved;
         if (!moved) p.rot = angLerp(p.rot, Math.atan2(b.x - p.x, b.z - p.z), Math.min(1, 8 * dt));
@@ -411,7 +550,7 @@ class Sim {
     const b = this.boss;
     return { t: Math.round(this.t * 1000) / 1000, p: ORDER.map(k => { const p = this.players[k]; return [r2(p.x), r2(p.z), r2(p.rot)]; }),
       b: [r2(b.x), r2(b.z), r2(b.rot), b.vis, b.aw], c: this.cast, cl: this.clones, n: this.nails.map(n => [n.state, n.stacks]),
-      a: this.aoes.map(a => [a.id, a.x, a.z, a.r, r2(a.t0), r2(a.t1)]), sw: this.sw, th: this.teth, aw: this.aw };
+      a: this.aoes.map(a => [a.id, a.x, a.z, a.r, r2(a.t0), r2(a.t1)]), sw: this.sw, sw2: this.sw2, cr: this.crush, xf: this.cross, th: this.teth, aw: this.aw };
   }
 }
 
@@ -589,6 +728,13 @@ function fxDamage(key, n) {
   addFx(sp, 1.3, (u, o) => { o.position.y = 3 + u * 2.2; o.material.opacity = u < 0.6 ? 1 : 1 - (u - 0.6) / 0.4; });
 }
 
+function fxCrush(x, z, n) {
+  if (!fxOk()) return;
+  const g = new THREE.Group(); g.position.set(x, 0.06, z);
+  const col = new THREE.Mesh(unitCyl, addMat(0xffc23a, 1, colGrad)), disc = new THREE.Mesh(unitDisc, addMat(0xffa01a, 0.9)); g.add(col, disc); disc.scale.set(CRUSH_R, 1, CRUSH_R);
+  addFx(g, 0.9, (u) => { const h = 3 + smooth(u * 3) * 8; col.scale.set(CRUSH_R * 0.95, h, CRUSH_R * 0.95); col.material.opacity = (1 - u) * 0.8; disc.material.opacity = (1 - u) * 0.7; });
+  burst(x, 0.5, z, 80, 7, 9, [1, 0.7, 0.15], 1.1); lightFlash(x, 4, z, 900, 0.7); shake = Math.max(shake, 0.45); if (n < CRUSH_NEED) screenFlash(0.3);
+}
 function fxHellfire() {
   if (!fxOk()) return;
   const disc = new THREE.Mesh(unitDisc, addMat(0xff5a10, 0.8)); disc.position.y = 0.08;
@@ -603,13 +749,13 @@ const laneGeo = (() => {   // 深紅旋風的範圍：寬 20m、裁切在圓形�
   const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); return g;
 })();
 const wallGeo = new THREE.PlaneGeometry(2 * ARENA_R - 4, 1);
-function fxCyclone(b) {
+function fxCyclone(b, half = CYC_HALF, col = 0xff4a12, wcol = 0xffa040, bc = [1, 0.5, 0.1]) {   // 範圍預設南北向，轉到方位 b；half = 半寬
   if (!fxOk()) return;
-  const g = new THREE.Group(); g.position.y = 0.09; g.rotation.y = Math.abs(Math.sin(b * D2R)) > 0.5 ? Math.PI / 2 : 0;
-  const lane = new THREE.Mesh(laneGeo, addMat(0xff4a12, 0.85)), wm = addMat(0xffa040, 0.8, colGrad); g.add(lane);
+  const g = new THREE.Group(); g.position.y = 0.09; g.rotation.y = -b * D2R; g.scale.x = half / CYC_HALF;
+  const lane = new THREE.Mesh(laneGeo, addMat(col, 0.85)), wm = addMat(wcol, 0.8, colGrad); g.add(lane);
   const walls = [-6.5, 0, 6.5].map(x => { const w = new THREE.Mesh(wallGeo, wm); w.rotation.y = Math.PI / 2; w.position.x = x; g.add(w); return w; });
   addFx(g, 1.1, (u) => { lane.material.opacity = (1 - u) * 0.8; wm.opacity = (1 - u) * 0.65; const h = 2 + smooth(u * 3) * 8; walls.forEach(w => { w.scale.y = h; w.position.y = h / 2; }); });
-  const d = polar(1, b); for (let i = -4; i <= 4; i++) burst(d.x * i * 4.5, 0.5, d.z * i * 4.5, 24, 8, 7, [1, 0.5, 0.1], 1.1);
+  const d = polar(1, b); for (let i = -4; i <= 4; i++) burst(d.x * i * 4.5, 0.5, d.z * i * 4.5, 24, 8, 7, bc, 1.1);
   lightFlash(0, 6, 0, 1500, 0.9); screenFlash(0.35); shake = Math.max(shake, 0.75);
 }
 
@@ -688,7 +834,7 @@ function buildIfrit(clone = false) {
   } };
 }
 const ifrit = buildIfrit(); scene.add(ifrit.root);
-const cloneModels = [buildIfrit(true), buildIfrit(true)]; cloneModels.forEach(m => scene.add(m.root));   // 深紅旋風的分身
+const cloneModels = [0, 1, 2, 3].map(() => buildIfrit(true)); cloneModels.forEach(m => scene.add(m.root));   // 深紅旋風的分身
 
 /* ---------- 玩家 ---------- */
 function makeSprite(w, h, sx, sy) {
@@ -761,28 +907,62 @@ const swIcon = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, de
   g.translate(64, 64); g.shadowColor = '#ff6a10'; g.shadowBlur = 12; g.fillStyle = '#ffb23a'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 26 : 56; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill();
   g.shadowBlur = 0; g.fillStyle = '#fff3c8'; g.beginPath(); g.arc(0, 0, 17, 0, 7); g.fill(); g.fillStyle = '#c24a00'; g.font = `900 24px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('風', 0, 2); }) }));
 swIcon.scale.set(1.5, 1.5, 1); swIcon.renderOrder = 11; swIcon.visible = false; scene.add(swIcon);
+const swRingB = swRing.clone(), swDiscB = swDisc.clone(), swIconB = swIcon.clone(); swRingB.material = swRing.material.clone(); scene.add(swRingB, swDiscB, swIconB);   // 第二位治療的熱風
+const swSets = [[swRing, swDisc, swIcon], [swRingB, swDiscB, swIconB]];
+// 烈焰碎擊的分攤標記：跟著被點名的人
+const crushRing = new THREE.Mesh(new THREE.RingGeometry(CRUSH_R - 0.14, CRUSH_R, 96), new THREE.MeshBasicMaterial({ color: 0xffe36a, transparent: true, opacity: 0.9, depthWrite: false })); crushRing.rotation.x = -Math.PI / 2; crushRing.visible = false; scene.add(crushRing);
+const crushDisc = new THREE.Mesh(new THREE.CircleGeometry(CRUSH_R, 64), new THREE.MeshBasicMaterial({ color: 0xffc23a, transparent: true, opacity: 0.12, depthWrite: false })); crushDisc.rotation.x = -Math.PI / 2; crushDisc.visible = false; scene.add(crushDisc);
+const crushIcon = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, map: canvasTex(128, 128, (g) => {
+  g.translate(64, 64); g.shadowColor = '#000'; g.shadowBlur = 6; g.fillStyle = '#ffd23a';
+  for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * Math.PI / 2); g.beginPath(); g.moveTo(0, -26); g.lineTo(17, -58); g.lineTo(-17, -58); g.closePath(); g.fill(); g.restore(); }
+  g.beginPath(); g.arc(0, 0, 22, 0, 7); g.fill(); g.shadowBlur = 0; g.fillStyle = '#3a2a00'; g.font = `900 26px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('攤', 0, 2); }) }));
+crushIcon.scale.set(2, 2, 1); crushIcon.renderOrder = 12; crushIcon.visible = false; scene.add(crushIcon);
 const tether = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 6), new THREE.MeshBasicMaterial({ color: 0xff5ad0, transparent: true, opacity: 0.9 })); tether.visible = false; scene.add(tether);
-const hintG = new THREE.Group(), hint1 = new THREE.Group(), hintPre = new THREE.Group(), hint2 = new THREE.Group(); scene.add(hintG); hintG.add(hint1, hintPre, hint2);
-const laneHints = [0, 1].map(() => { const m = new THREE.Mesh(laneGeo, new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.17, depthWrite: false })); m.position.y = 0.045; m.visible = false; scene.add(m); return m; });
+const hintG = new THREE.Group(), hint1 = new THREE.Group(), hintPre = new THREE.Group(), hint2 = new THREE.Group(), hint3 = new THREE.Group(); scene.add(hintG); hintG.add(hint1, hintPre, hint2, hint3);
+const hint4 = new THREE.Group(); hintG.add(hint4);   // 四連衝：起跑點與終點
+const hintHeal = new THREE.Group(); hintG.add(hintHeal); let healSig = '';   // 治療的提示點：跟著熱風點到誰而變，每幀檢查
+const laneHints = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(laneGeo, new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.17, depthWrite: false })); m.position.y = 0.045; m.visible = false; scene.add(m); return m; });
+const crossHints = [0, 1].map(() => { const m = new THREE.Mesh(laneGeo, new THREE.MeshBasicMaterial({ color: 0x4aa8ff, transparent: true, opacity: 0.24, depthWrite: false })); m.position.y = 0.05; m.scale.x = CROSS_HALF / CYC_HALF; m.visible = false; scene.add(m); return m; });   // 十字火焰的預告範圍
 const hintFlat = (par, geo, color, op, x, z) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.035, z); par.add(m); return m; };
 const hintTag = (par, txt, x, z, col = '#9affd0', y = 0.9) => { const t = makeSprite(160, 64, 2.2, 0.9); t.g.font = `800 34px ${FONT}`; t.g.textAlign = 'center'; t.g.textBaseline = 'middle'; t.g.lineWidth = 6; t.g.strokeStyle = '#000'; t.g.strokeText(txt, 80, 34); t.g.fillStyle = col; t.g.fillText(txt, 80, 34); t.tex.needsUpdate = true; t.sp.position.set(x, y, z); par.add(t.sp); };
 const hintSpot = (par, p, txt) => { hintFlat(par, new THREE.RingGeometry(0.75, 0.95, 28), 0x9affd0, 0.95, p.x, p.z); hintTag(par, txt, p.x, p.z); };
 // 鎖定後的安全點標記：所有人都看得到（不受「提示」開關影響）
 const safeMark = new THREE.Group(); hintFlat(safeMark, new THREE.RingGeometry(1.7, 1.95, 48), 0x5ab8ff, 0.95, 0, 0); hintFlat(safeMark, new THREE.CircleGeometry(1.7, 40), 0x5ab8ff, 0.14, 0, 0); hintTag(safeMark, '安全點', 0, 0, '#8fd0ff', 1.5); safeMark.visible = false; scene.add(safeMark);
+/* 熱風點到誰（給治療的任務說明、提示點用）：'me' 點到自己、'other' 點到另一位治療、'?' 隨機熱風下還沒點名。
+   n = 1：00:49 那次；n = 2：01:26 那次（沒點到的人 01:43 被點） */
+function swState(n) {
+  const s = game.scn; if (!s) return 'me';
+  if (s.rnd && view.t < (n === 1 ? 49 : 86)) return '?';
+  return s.sw[n - 1] === game.myKey ? 'me' : 'other';
+}
+/* 四連衝：自己那一側的起跑點與終點。帶著熱風（01:43 被點名）的治療在人群正對面 */
+const d4Mine = () => { const s = game.scn, k = game.myKey, sw = !!OTHER_H[k] && OTHER_H[s.sw[1]] === k; return d4plan(s, 0, game.d4.side * (sw ? -1 : 1)); };
+function buildHints4() { hint4.clear(); if (!game.d4 || !game.scn.nb) return; const p = d4Mine(); hintSpot(hint4, p.st, '起跑'); hintSpot(hint4, p.end, '終點'); }
+/* 治療的建議站位：回傳 [位置, 標籤]，或 null（跟著人群就好） */
+function healHint(t) {
+  const s = game.scn, c2 = game.c2, c3 = game.c3; if (!s || t < 41 || t >= 119) return null;   // 01:59 起改看四連衝的提示
+  if (t < P1_END) { const st = swState(1); return st === 'me' ? [s.healSpot, '熱風'] : st === '?' ? [s.waitSpot, '待命'] : null; }
+  if (!c2 || t < LOCK_T) return null;
+  const st = swState(2);
+  if (t >= 101 && c3) return st === 'me' ? [c3.healB, '01:41~'] : [c3.heal3, '01:43~'];   // 後被點名的站另一側
+  return st === 'me' ? [c2.heal, '熱風'] : st === '?' ? [c2.healWait, '待命'] : null;
+}
 function buildHints() {   // 覺醒前的站位提示，以及鎖定前給坦克看的四個候選斜點
-  hint1.clear(); hintPre.clear(); hint2.clear(); safeMark.visible = false; game.c2 = null; const s = game.scn, k = game.myKey; if (!s || !k) return;
+  hintHeal.clear(); healSig = ''; hint4.clear(); game.d4 = null; game.crossFx = null; hint1.clear(); hintPre.clear(); hint2.clear(); hint3.clear(); safeMark.visible = false; game.c2 = null; game.c3 = null; const s = game.scn, k = game.myKey; if (!s || !k) return;
   if (k === 'MT') {
     hintFlat(hint1, new THREE.RingGeometry(6.5, 16.5, 40, 1, (90 - s.bis - 25) * D2R, 50 * D2R), 0x4a9aff, 0.2, 0, 0); hintTag(hint1, '00:49~53', s.tankSpot.x, s.tankSpot.z);
     hintFlat(hint1, new THREE.RingGeometry(1.3, 1.5, 32), 0x9affd0, 0.9, s.stackSpot.x, s.stackSpot.z); hintTag(hint1, '00:55~', s.stackSpot.x, s.stackSpot.z);
     for (const b of [45, 135, 225, 315]) hintSpot(hintPre, polar(18.4, b), '任選');
   }
-  else if (k === 'H1') hintSpot(hint1, s.healSpot, '熱風');
-  else (k === 'D3' ? s.d3 : s.d4).forEach((p, i) => hintSpot(hint1, p, '第' + (i + 1) + '圈'));
+  else if (k !== 'H1') (k === 'D3' ? s.d3 : s.d4).forEach((p, i) => hintSpot(hint1, p, '第' + (i + 1) + '圈'));   // 治療的提示點見 healHint()
+}
+function buildHints3() {   // 01:41 起：熱風治療的建議站位，依當下人群（坦克）的位置算
+  hint3.clear();   // 治療的站位由 healHint() 依 game.c3 即時決定
 }
 function buildHints2(c) {   // 安全點鎖定後：依坦克選的斜點給各職業建議站位
   hint2.clear(); const k = game.myKey; if (!c || !k) return;
   if (k === 'MT') hintSpot(hint2, c.tank, '人群');
-  else if (k === 'H1') hintSpot(hint2, c.heal, '熱風');
+  else if (k === 'H1') return;   // 見 healHint()
   else {
     (k === 'D3' ? c.d3 : c.d4).forEach((p, i) => hintSpot(hint2, p, '第' + (i + 1) + '圈')); hintSpot(hint2, k === 'D3' ? c.join3 : c.join4, '集合');
   }
@@ -792,9 +972,9 @@ function buildHints2(c) {   // 安全點鎖定後：依坦克選的斜點給各�
    遊戲狀態 / 顯示狀態
    ===================================================================== */
 const game = { active: false, scn: null, humans: {}, myKey: null, ended: false };
-const view = { t: T_START, players: {}, boss: { x: 0, z: 0, rot: 0, vis: 1 }, cast: null, nails: [], aoes: [], sw: null, teth: null, aw: 0, clones: null };
+const view = { t: T_START, players: {}, boss: { x: 0, z: 0, rot: 0, vis: 1 }, cast: null, nails: [], aoes: [], sw: null, sw2: null, crush: null, teth: null, aw: 0, clones: null };
 const me = { x: 0, z: 0, rot: 0, kb: null };
-const opt = { num: true, hint: false };
+const opt = { num: true, hint: false, rnd: false };   // rnd = 隨機熱風（單人 / 房主決定）
 const hp = {};
 const cam = { yaw: 0, pitch: 0.95, dist: 27, tx: 0, tz: 0, top: false };
 let sim = null;
@@ -804,22 +984,23 @@ const isHost = () => net.mode !== 'client';
 const snaps = []; let hostOff = null;
 
 function enterGame(scn, humans, myKey) {
+  if (!scn.sw) scn.sw = ['H1', 'H1'];
   game.active = true; game.scn = scn; game.humans = humans; game.myKey = myKey; game.ended = false; snaps.length = 0; hostOff = null;
   for (const k of ORDER) { view.players[k] = { x: INIT[k][0], z: INIT[k][1], rot: k === 'MT' ? Math.PI : 0 }; hp[k] = 1; const isMe = k === myKey; drawBadge(k, isMe); drawName(k, humans[k] ? humans[k].name : '', isMe); pl[k].self.visible = isMe; pl[k].g.position.set(INIT[k][0], 0, INIT[k][1]); pl[k].g.rotation.y = view.players[k].rot; }
   Object.assign(me, { x: INIT[myKey][0], z: INIT[myKey][1], rot: view.players[myKey].rot, kb: null });
-  Object.assign(view, { t: T_START, boss: { x: 0, z: 0, rot: 0, vis: 1 }, cast: null, nails: scn.nails.map(() => ({ state: 0, hp: 1, stacks: 0 })), aoes: [], sw: null, teth: null, aw: 0, clones: null });
+  Object.assign(view, { t: T_START, boss: { x: 0, z: 0, rot: 0, vis: 1 }, cast: null, nails: scn.nails.map(() => ({ state: 0, hp: 1, stacks: 0 })), aoes: [], sw: null, sw2: null, crush: null, teth: null, aw: 0, clones: null, cross: null });
   nl.forEach((o, i) => { o.g.position.set(scn.nails[i].x, 0, scn.nails[i].z); o.g.visible = false; o.state = 0; o.sig = ''; o.dead = 0; o.core.scale.setScalar(1); o.lab.sp.visible = true; o.base.visible = true; });
   for (const m of aoeMeshes.values()) { scene.remove(m); m.material.dispose(); } aoeMeshes.clear();
   mark2.visible = false; playersG.visible = true; ifrit.root.position.set(0, 0, 0); ifrit.root.rotation.y = 0; buildHints();
   Object.assign(cam, { yaw: 0, pitch: 1.0, dist: 29, top: false, tx: me.x, tz: me.z }); $('#bTop').classList.remove('on');
   $('#log').innerHTML = ''; setBanner('', ''); $('#results').hidden = true; $('#lobby').hidden = true; $('#hud').hidden = false; buildParty(); buildObjective(); syncOptButtons();
 }
-function leaveGame() { game.active = false; sim = null; playersG.visible = false; nl.forEach(o => o.g.visible = false); for (const m of aoeMeshes.values()) { scene.remove(m); m.material.dispose(); } aoeMeshes.clear(); swRing.visible = swDisc.visible = swIcon.visible = tether.visible = mark2.visible = false; hint1.clear(); hintPre.clear(); hint2.clear(); safeMark.visible = false; laneHints.forEach(m => m.visible = false); $('#hud').hidden = true; $('#results').hidden = true; $('#lobby').hidden = false; view.boss = { x: 0, z: 0, rot: 0, vis: 1 }; view.cast = null; ifrit.root.position.set(0, 0, 0); renderLobby(); }
+function leaveGame() { game.active = false; sim = null; playersG.visible = false; nl.forEach(o => o.g.visible = false); for (const m of aoeMeshes.values()) { scene.remove(m); m.material.dispose(); } aoeMeshes.clear(); swSets.flat().forEach(m => m.visible = false); crushRing.visible = crushDisc.visible = crushIcon.visible = tether.visible = mark2.visible = false; hint1.clear(); hintPre.clear(); hint2.clear(); hint3.clear(); hintHeal.clear(); healSig = ''; hint4.clear(); safeMark.visible = false; laneHints.forEach(m => m.visible = false); crossHints.forEach(m => m.visible = false); $('#hud').hidden = true; $('#results').hidden = true; $('#lobby').hidden = false; view.boss = { x: 0, z: 0, rot: 0, vis: 1 }; view.cast = null; ifrit.root.position.set(0, 0, 0); renderLobby(); }
 
 function viewFromSim() {
   const s = sim; view.t = s.t;
   for (const k of ORDER) { const p = s.players[k], v = view.players[k]; v.x = p.x; v.z = p.z; v.rot = p.rot; }
-  view.boss = s.boss; view.cast = s.cast; view.nails = s.nails.map((n, i) => ({ state: n.state, stacks: n.stacks, hp: nailHp(i, s.t) })); view.aoes = s.aoes; view.sw = s.sw; view.teth = s.teth; view.aw = s.aw; view.clones = s.clones;
+  view.boss = s.boss; view.cast = s.cast; view.nails = s.nails.map((n, i) => ({ state: n.state, stacks: n.stacks, hp: nailHp(i, s.t) })); view.aoes = s.aoes; view.sw = s.sw; view.sw2 = s.sw2; view.crush = s.crush; view.teth = s.teth; view.aw = s.aw; view.clones = s.clones; view.cross = s.cross;
 }
 function onSnap(s) { snaps.push(s); if (snaps.length > 40) snaps.shift(); const o = s.t - performance.now() / 1000; hostOff = hostOff == null || Math.abs(o - hostOff) > 0.4 ? o : hostOff + (o - hostOff) * 0.06; }
 function viewFromSnaps() {
@@ -830,7 +1011,7 @@ function viewFromSnaps() {
   const u = b.t > a.t ? clamp((rt - a.t) / (b.t - a.t), 0, 1) : 1;
   ORDER.forEach((k, i) => { const v = view.players[k], pa = a.p[i], pb = b.p[i]; v.x = lerp(pa[0], pb[0], u); v.z = lerp(pa[1], pb[1], u); v.rot = angLerp(pa[2], pb[2], u); });
   view.t = ht; view.boss = { x: lerp(a.b[0], b.b[0], u), z: lerp(a.b[1], b.b[1], u), rot: angLerp(a.b[2], b.b[2], u), vis: last.b[3], aw: last.b[4] };
-  view.cast = last.c; view.nails = last.n.map((n, i) => ({ state: n[0], stacks: n[1], hp: nailHp(i, ht) })); view.aoes = last.a.map(x => ({ id: x[0], x: x[1], z: x[2], r: x[3], t0: x[4], t1: x[5] })); view.sw = last.sw; view.teth = last.th; view.aw = last.aw; view.clones = last.cl;
+  view.cast = last.c; view.nails = last.n.map((n, i) => ({ state: n[0], stacks: n[1], hp: nailHp(i, ht) })); view.aoes = last.a.map(x => ({ id: x[0], x: x[1], z: x[2], r: x[3], t0: x[4], t1: x[5] })); view.sw = last.sw; view.sw2 = last.sw2; view.crush = last.cr; view.teth = last.th; view.aw = last.aw; view.clones = last.cl; view.cross = last.xf || null;
 }
 
 /* ---------- 事件（房主發出，所有人播放） ---------- */
@@ -847,12 +1028,23 @@ function handleEvent(e) {
     case 'nailkill': { const o = nl[e.i], p = o.g.position; burst(p.x, 2, p.z, 160, 14, 6, e.ok ? [1, 0.55, 0.12] : [0.6, 0.6, 0.7], 1.3); lightFlash(p.x, 4, p.z, 1100, 0.8); screenFlash(e.ok ? 0.5 : 0.25); shake = Math.max(shake, 0.45); break; }
     case 'drop': if (e.keys.includes(game.myKey)) toast(`地火 ${e.i + 1}/4 落在你腳下 — 3 秒後爆炸`); break;
     case 'mark2': mark2.position.set(e.x, 0, e.z); mark2.visible = true; break;
+    case 'sw': {   // 熱風點名：n = 0（00:49）、1（01:26）、2（01:43）
+      if (e.key === game.myKey) setBanner(['你被點名 熱風 — 遠離所有人', '你被點名 熱風 — 到人群正對面的場邊', '換你被點名 熱風 — 離開人群，也別靠近另一位治療'][e.n], 'info', 3400);
+      else if (OTHER_H[game.myKey]) setBanner(`熱風點到 ${ROLES[e.key].name} — ` + ['你留在人群裡', '你跟著人群，01:43 換你', '兩人都要遠離人群，也要彼此分開'][e.n], 'info', 3400);
+      break;
+    }
     case 'fail': if (e.key === game.myKey) setBanner('✖ ' + e.why, 'bad', 4500); addLog(`${e.who}：${e.why}`, 'bad'); break;
     case 'left': if (game.humans[e.key]) { delete game.humans[e.key]; drawName(e.key, '', false); buildParty(); } break;
     case 'hellfire': fxHellfire(); break;
     case 'lock': game.c2 = makeC2(e.C); buildHints2(game.c2); safeMark.position.set(game.c2.tank.x, 0, game.c2.tank.z); safeMark.visible = true; setBanner('安全點鎖定：' + CORNER_NAME[e.C], 'info', 2800); break;
-    case 'clones': game.scn.clones.forEach(b => { const p = polar(CLONE_R, b); burst(p.x, 3, p.z, 90, 8, 8); lightFlash(p.x, 4, p.z, 500, 0.7); }); shake = Math.max(shake, 0.25); break;
+    case 'clones': (e.bs || game.scn.clones).forEach(b => { const p = polar(CLONE_R, b); burst(p.x, 3, p.z, 90, 8, 8); lightFlash(p.x, 4, p.z, 500, 0.7); }); shake = Math.max(shake, 0.25); break;
     case 'cyc': fxCyclone(e.b); break;
+    case 'cross': for (const d of [45, -45]) fxCyclone(e.b + d, CROSS_HALF, 0x3a8cff, 0x8ac4ff, [0.3, 0.6, 1]); game.crossFx = { b: e.b, t: view.t }; break;   // 十字火焰：藍色（本體的火焰）
+    case 'lock4': game.d4 = { side: e.side }; safeMark.visible = false; buildHints4(); break;
+    case 'sprint': toast('疾跑已自動開啟 — 第 1 道衝過就順時針跑'); break;
+    case 'lock3': game.c3 = makeC3(e.B); buildHints3(); break;
+    case 'crush': if (e.key === game.myKey) setBanner('你被點名 烈焰碎擊 — 留在人群裡一起分攤', 'info', 3200); break;
+    case 'crushhit': fxCrush(e.x, e.z, e.n); break;
     case 'result': showResults(e); break;
   }
 }
@@ -883,17 +1075,28 @@ function syncScene(dt, time) {
     m.material.uniforms.uP.value = clamp((t - a.t0) / (a.t1 - a.t0), 0, 1); m.material.uniforms.uT.value = time;
   }
   for (const [id, m] of aoeMeshes) if (!seen.has(id)) { scene.remove(m); m.material.dispose(); aoeMeshes.delete(id); }
-  if (view.sw) { const h = view.players[view.sw.key]; swRing.visible = swDisc.visible = swIcon.visible = true; swRing.position.set(h.x, 0.06, h.z); swDisc.position.set(h.x, 0.055, h.z); swIcon.position.set(h.x, 3.9 + Math.sin(time * 4) * 0.12, h.z); swIcon.material.rotation = time * 1.6; swRing.material.opacity = 0.55 + Math.sin(time * 6) * 0.2; }
-  else swRing.visible = swDisc.visible = swIcon.visible = false;
+  [view.sw, view.sw2].forEach((w, j) => {   // 熱風：最多兩位治療同時帶著
+    const [ring, disc, icon] = swSets[j]; ring.visible = disc.visible = icon.visible = !!w; if (!w) return; const h = view.players[w.key];
+    ring.position.set(h.x, 0.06 + j * 0.004, h.z); disc.position.set(h.x, 0.055 + j * 0.004, h.z); icon.position.set(h.x, 3.9 + Math.sin(time * 4 + j) * 0.12, h.z); icon.material.rotation = time * 1.6; ring.material.opacity = 0.55 + Math.sin(time * 6 + j * 2) * 0.2;
+  });
+  const cr = view.crush; crushRing.visible = crushDisc.visible = crushIcon.visible = !!cr;
+  if (cr) {
+    const h = view.players[cr.key], u = clamp((t - cr.t0) / (cr.t1 - cr.t0), 0, 1), sc = 1 + Math.sin(time * 8) * 0.03;
+    crushRing.position.set(h.x, 0.065, h.z); crushRing.scale.set(sc, sc, 1); crushDisc.position.set(h.x, 0.062, h.z); crushDisc.material.opacity = 0.08 + u * 0.22; crushIcon.position.set(h.x, 4.7 + Math.sin(time * 5) * 0.15, h.z);
+  }
   if (view.teth) { const a = view.players[view.teth[0]], c = view.players[view.teth[1]]; _v1.set(a.x, 1.0, a.z); _v2.set(c.x, 1.0, c.z); const len = _v1.distanceTo(_v2); tether.visible = len > 0.05; tether.position.copy(_v1).add(_v2).multiplyScalar(0.5); tether.scale.set(1, Math.max(len, 0.01), 1); tether.quaternion.setFromUnitVectors(_up, _v2.sub(_v1).normalize()); tether.material.opacity = 0.65 + Math.sin(time * 9) * 0.25; }
   else tether.visible = false;
-  hintG.visible = opt.hint; hint1.visible = t >= 41 && t < P1_END; hintPre.visible = t >= 73 && t < LOCK_T; hint2.visible = t >= LOCK_T;
+  hintG.visible = opt.hint; hint1.visible = t >= 41 && t < P1_END; hintPre.visible = t >= 73 && t < LOCK_T; hint2.visible = t >= LOCK_T && t < 119 && !(game.myKey === 'H1' && t >= 101); hint3.visible = t >= 101; hint4.visible = t >= 119;
+  if (game.myKey === 'H1') { const h = healHint(t), sig = h ? h[1] + r2(h[0].x) + ',' + r2(h[0].z) : ''; if (sig !== healSig) { healSig = sig; hintHeal.clear(); if (h) hintSpot(hintHeal, h[0], h[1]); } }
+  { const xf = view.cross, on = opt.hint && !!xf && t < xf.t1; crossHints.forEach((m, j) => { m.visible = on; if (on) m.rotation.y = -(xf.b + (j ? -45 : 45)) * D2R; }); }   // 十字火焰預告（本體衝過後的 2 秒）
   cloneModels.forEach((m, i) => {
-    const c = view.clones && view.clones[i]; m.vis = false; m.dash = 0; laneHints[i].visible = false; if (!c) return;
+    const c = view.clones && view.clones[i]; m.vis = false; m.dash = 0; m.awk = 0; laneHints[i].visible = false; if (!c) return;
     const a = polar(CLONE_R, c.b), u = clamp((t - c.td) / DASH_DUR, 0, 1);
     m.root.position.set(a.x * (1 - 2 * u), 0, a.z * (1 - 2 * u)); m.root.rotation.y = Math.atan2(-a.x, -a.z);   // 面向場中央，衝到對面
     m.vis = t >= c.t0 && t < c.td + 0.7; m.dash = t >= c.td - 1 ? 1 : 0;
-    laneHints[i].visible = opt.hint && t < c.td; laneHints[i].rotation.y = Math.abs(a.x) > 1 ? Math.PI / 2 : 0;
+    m.awk = c.real ? 1 : 0;   // 本體帶藍色火焰
+    // 提示範圍：兩連衝兩道一起顯示；四連衝四道會蓋滿全場，只顯示下一道
+    laneHints[i].visible = opt.hint && t < c.td && (view.clones.length < 4 || i === 0 || t >= view.clones[i - 1].td); laneHints[i].rotation.y = -c.b * D2R;
   });
 }
 
@@ -915,20 +1118,21 @@ function updParty(dt) {
   const t = view.t; let sig = '';
   for (const k of ORDER) {
     hp[k] = Math.min(1, hp[k] + dt * 0.16); let st = '';
-    if (view.sw && view.sw.key === k) st += `<span class="st">熱風 ${Math.max(0, Math.ceil(view.sw.t1 - t))}</span>`;
+    for (const w of [view.sw, view.sw2]) if (w && w.key === k) st += `<span class="st">熱風 ${Math.max(0, Math.ceil(w.t1 - t))}</span>`;
+    if (view.crush && view.crush.key === k) st += '<span class="st share">分攤</span>';
     if (view.teth && view.teth.includes(k)) st += '<span class="st lock">鎖</span>';
     sig += k + st + Math.round(hp[k] * 25);
     if (sig !== partySig) { const row = partyEl.querySelector(`[data-k=${k}]`); if (row) { const s = row.querySelector('.sts'); if (s.innerHTML !== st) s.innerHTML = st; row.querySelector('.hpb i').style.width = hp[k] * 100 + '%'; } }
   }
   partySig = sig;
 }
-let objPhase = 0;
+let objPhase = 0, objSig = '';
 const OBJ = {
   1: {
     MT: ['火楔出現後，找出 <b>3、4 號</b>（相鄰 45° 的那一對）', '<b>00:49 前</b>站到 3 與 4 之間，把伊弗利特拉過去', '00:49 / 51 / 53 會判定你的站位', '<b>00:55</b> 帶人群回中央 1 號位，避開後兩次地火'],
-    H1: ['<b>00:49</b> 你會被點名「熱風」', '立刻遠離所有人（建議 1、2 號火楔之間的斜點場邊，之後會標成 2 號位）', '<b>00:53 / 00:59 / 01:05</b> 各爆一次，半徑 15m', '爆到任何人就失敗；01:05 後回人群'],
-    D3: ['<b>00:51 前</b>站到 <b>火楔1</b> 外側場邊（要離王最遠）', '第 1、2 圈（00:51 / 53）蓋住 <b>火楔1</b>', '第 3、4 圈（00:55 / 57）蓋住 <b>火楔3</b>', '每圈 3 秒後爆炸：別炸到人（含自己），最後回 1 號位'],
-    D4: ['<b>00:51 前</b>站到 <b>火楔2</b> 外側場邊（要離王最遠）', '第 1、2 圈（00:51 / 53）蓋住 <b>火楔2</b>', '第 3、4 圈（00:55 / 57）蓋住 <b>火楔4</b>', '每圈 3 秒後爆炸：別炸到人（含自己），最後回 1 號位'],
+    H1: ['<b>00:49</b> 你被點名「熱風」', '立刻遠離所有人（建議 1、2 號火楔之間的斜點場邊，之後會標成 2 號位）', '<b>00:53 / 00:59 / 01:05</b> 各爆一次，半徑 15m', '爆到任何人就失敗；01:05 後回人群'],
+    D3: ['<b>00:51 前</b>站到 <b>火楔1</b> 外側場邊（要離王最遠，這一刻點到誰，4 圈就都是誰）', '第 1、2 圈（00:51 / 53）蓋住 <b>火楔1</b>', '第 3、4 圈（00:55 / 57）蓋住 <b>火楔3</b>', '每圈 3 秒後爆炸：別炸到人（含自己），最後回 1 號位'],
+    D4: ['<b>00:51 前</b>站到 <b>火楔2</b> 外側場邊（要離王最遠，這一刻點到誰，4 圈就都是誰）', '第 1、2 圈（00:51 / 53）蓋住 <b>火楔2</b>', '第 3、4 圈（00:55 / 57）蓋住 <b>火楔4</b>', '每圈 3 秒後爆炸：別炸到人（含自己），最後回 1 號位'],
   },
   2: {
     MT: ['01:13 覺醒的伊弗利特出現，先在中央吃 <b>地獄之火炎</b>', '<b>01:25 前</b>自己選一個<b>斜點場邊</b>把王拉過去；01:25 鎖定為安全點，其他人依你的位置站位', '01:34 分身出現在正點 → <b>01:38</b> 兩道深紅旋風呈十字', '你和人群都沒被旋風掃到就過關'],
@@ -936,25 +1140,74 @@ const OBJ = {
     D3: ['<b>01:25</b> 安全點鎖定（看坦克站在哪個斜點）', '<b>01:29 前</b>站到<b>離人群最遠的正點</b>附近場邊', '四圈地火（01:29 / 31 / 33 / 35），放完一圈就沿場邊往人群走，別炸到人（含自己）', '放完第 4 圈回人群，<b>01:38</b> 一起躲深紅旋風'],
     D4: ['<b>01:25</b> 安全點鎖定（看坦克站在哪個斜點）', '<b>01:29 前</b>站到<b>離人群最遠的正點</b>附近場邊', '四圈地火（01:29 / 31 / 33 / 35），放完一圈就沿場邊往人群走，別炸到人（含自己）', '放完第 4 圈回人群，<b>01:38</b> 一起躲深紅旋風'],
   },
+  3: {
+    MT: ['<b>01:43</b> 另一位治療也被點名「熱風」，會離開人群', '留在原地當人群的中心，別把人帶到兩位治療旁邊', '<b>01:48</b> 一名 DPS 被點名 <b>烈焰碎擊</b>（頭上有分攤標記）', '<b>01:53</b> 你、戰士、龍騎、忍者、詩人、召喚 6 人一起分攤'],
+    H1: ['你的熱風持續到 01:56：<b>01:43 / 01:49 / 01:55</b> 還會各爆一次', '<b>01:43</b> 白魔也被點名熱風，會站到人群後方另一側的場邊', '同時遠離<b>人群</b>和<b>白魔</b>（位置看當下人群在哪，不一定跟攻略圖一樣）', '不要去分攤；01:56 熱風消失後再回人群'],
+    D3: ['躲完深紅旋風後<b>留在人群裡</b>（貼著坦克）', '<b>01:48</b> 一名 DPS 被點名 <b>烈焰碎擊</b>，可能是你', '<b>01:53</b> 6 人一起分攤：待在黃圈裡', '自己被點名也一樣留在人群，別把分攤帶走'],
+    D4: ['躲完深紅旋風後<b>留在人群裡</b>（貼著坦克）', '<b>01:48</b> 一名 DPS 被點名 <b>烈焰碎擊</b>，可能是你', '<b>01:53</b> 6 人一起分攤：待在黃圈裡', '自己被點名也一樣留在人群，別把分攤帶走'],
+  },
 };
+/* 01:59 起的四連衝：除了帶熱風的治療，所有人的說明都一樣（活下來就好） */
+const OBJ4 = ['<b>01:59</b> 本體（<b>藍色火焰</b>）和 3 個分身出現在 4 個火楔的方位', '<b>02:05</b> 起每秒衝一道，順序＝火楔編號 1→2→3→4；本體衝完 2 秒後追加<b>十字火焰</b>', '起跑點：第 1 隻<b>逆時針 45°</b> 的場邊，或它的正對面（電腦人群會選坦克那一側）', '第 1 道衝過就<b>順時針</b>跑：本體在正點 → 跑到下一個<b>正點</b>；在斜點 → 下一個<b>斜點</b>', '02:04 起自動疾跑；四道衝鋒和十字火焰都沒中就過關'];
+OBJ[4] = { MT: OBJ4, H1: OBJ4, D3: OBJ4, D4: OBJ4 };
+/* 治療的任務說明跟著熱風點到誰變（見 swState）：沒列在這裡的狀態（點到自己）用 OBJ 裡原本那份 */
+const OBJ_H = {
+  1: {
+    '?': ['<b>隨機熱風</b>：<b>00:49</b> 你或白魔其中一人被點名', '先在場中央附近待命，看清楚點到誰（頭上標記 + 橘色虛線圈）', '點到你 → 立刻遠離所有人（1、2 號火楔之間的斜點場邊）', '點到白魔 → 你留在人群裡，離白魔 15m 以上'],
+    other: ['<b>00:49</b> 這次點到<b>白魔</b>，不是你', '跟著坦克留在人群裡（別自己跑遠，地火會點到你）', '<b>00:53 / 00:59 / 01:05</b> 白魔的熱風各爆一次，離他 15m 以上', '也別站進地火圈裡'],
+  },
+  2: {
+    '?': ['<b>01:25</b> 安全點鎖定（看坦克站在哪個斜點）', '<b>01:26</b> 隨機點名一位治療「熱風」，另一位在 <b>01:43</b> 被點', '點到你 → 到人群<b>正對面</b>的斜點場邊', '點到白魔 → 你跟著人群躲 <b>01:38</b> 深紅旋風，01:43 換你'],
+    other: ['<b>01:26</b> 先點到<b>白魔</b>，他會去人群正對面', '你跟著人群待在安全點（別自己跑遠，地火會點到你）', '<b>01:38</b> 深紅旋風：和人群一起緊貼斜點場邊', '<b>01:43</b> 換你被點名熱風，先想好要往哪一側跑'],
+  },
+  3: {
+    other: ['<b>01:43</b> 換你被點名「熱風」（白魔的熱風還在，到 01:56）', '立刻離開人群，到人群後方的場邊，站在<b>白魔的另一側</b>', '<b>01:49 / 01:55</b> 各爆一次：同時遠離<b>人群</b>和<b>白魔</b>', '不要去分攤；你的熱風會帶到練習結束，別回人群'],
+  },
+  4: {
+    other: ['你還帶著熱風：<b>02:01 / 02:07</b> 各爆一次，不能炸到人', '起跑點在<b>人群的正對面</b>（第 1 隻逆時針 45° 的場邊有兩端，人群站一端，你站另一端）', '<b>02:05</b> 起每秒衝一道（順序＝火楔編號），本體衝完 2 秒後追加<b>十字火焰</b>', '跑法和人群一樣：第 1 道衝過就<b>順時針</b>跑，本體在正點 → 下一個正點；在斜點 → 下一個斜點', '02:04 起自動疾跑；全程和人群保持正對面'],
+  },
+};
+const objKey = ph => ph + (game.myKey === 'H1' ? swState(Math.min(ph, 2)) : '');
+const objList = (ph, k) => (k === 'H1' && OBJ_H[ph][swState(Math.min(ph, 2))]) || OBJ[ph][k];
 function buildObjective(ph = 1) {
-  objPhase = ph; const k = game.myKey, R = ROLES[k];
-  $('#obj').innerHTML = `<h3><span class="badge ${R.cls}" style="display:inline-grid;vertical-align:middle;margin-right:6px">${R.job}</span>${R.label}（${R.name}）<small style="font-weight:400;color:var(--dim)">　${ph === 1 ? '覺醒前' : '覺醒後'}</small></h3><ol>${OBJ[ph][k].map(s => `<li>${s}</li>`).join('')}</ol><div id="objDyn"></div>`;
+  objPhase = ph; objSig = objKey(ph); const k = game.myKey, R = ROLES[k];
+  $('#obj').innerHTML = `<h3><span class="badge ${R.cls}" style="display:inline-grid;vertical-align:middle;margin-right:6px">${R.job}</span>${R.label}（${R.name}）<small style="font-weight:400;color:var(--dim)">　${['', '覺醒前', '覺醒後', '覺醒後 · 分攤', '覺醒後 · 四連衝'][ph]}</small></h3><ol>${objList(ph, k).map(s => `<li>${s}</li>`).join('')}</ol><div id="objDyn"></div>`;
 }
 function objDynText(t) {
   const k = game.myKey; if (t < T_BEGIN) return '準備開始…'; if (t >= T_END) return '結束';
   const next = arr => arr.findIndex(p => p > t - 0.02), sec = v => Math.max(0, v - t).toFixed(1);
   if (t >= P1_END) {
     if (t < 80) return t < 73 ? '伊弗利特覺醒中 — 回中央集合' : '地獄之火炎 — 在中央集合';
-    if (t >= CYC_T[1] + 0.05) return '完成';
+    if (t >= P3_START) {
+      if (t >= P4_START) {   // 四連衝
+        const n = next(CYC4_T), xf = view.cross, x = xf && t < xf.t1 ? `十字火焰 ${sec(xf.t1)} 秒` : '', w = view.sw2 && view.sw2.key === k ? next(PULSE3_T) : -1, wt = w >= 0 ? `　熱風 ${sec(PULSE3_T[w])} 秒` : '';
+        if (t < 119) return '伊弗利特 消失 — 準備四連衝';
+        if (t < CYC4_T[0]) return `第 1 道衝鋒倒數 ${sec(CYC4_T[0])} 秒 — 站好起跑點，找出本體` + wt;
+        return (n >= 0 ? `第 ${n + 1} 道：${sec(CYC4_T[n])} 秒` + (x ? '　' + x : '') : x ? x + ' — 待在和本體同類型的點' : '躲完了') + wt;
+      }
+      if (k === 'H1' && swState(2) === 'me') { const n = next(PULSE2_T); return n < 0 ? '熱風結束 — 可以回人群' : `遠離人群和白魔 — 熱風第 ${n + 1} 跳：${sec(PULSE2_T[n])} 秒`; }
+      if (k === 'H1') { const n = next(PULSE3_T); return t < 103 ? `換你被點名倒數 ${sec(103)} 秒 — 準備離開人群` : n < 0 ? '熱風還在 — 繼續遠離人群和白魔' : `遠離人群和白魔 — 你的熱風第 ${n + 1} 跳：${sec(PULSE3_T[n])} 秒`; }
+      return t < CRUSH_T[0] ? `烈焰碎擊點名倒數 ${sec(CRUSH_T[0])} 秒 — 留在人群裡` : t < CRUSH_T[1] ? `分攤倒數 ${sec(CRUSH_T[1])} 秒 — 貼緊人群` : '分攤結束';
+    }
+    if (t >= CYC_T[1] + 0.05) return k === 'H1' && swState(2) === 'me' ? '躲過了 — 熱風還沒結束，別回人群' : '躲過了 — 留在人群裡';
     const cyc = `深紅旋風 ${sec(CYC_T[0])} 秒 — 緊貼斜點場邊`;
     if (t < LOCK_T) return k === 'MT' ? `安全點鎖定倒數 ${sec(LOCK_T)} 秒 — 站到你選的斜點場邊` : `安全點鎖定倒數 ${sec(LOCK_T)} 秒 — 看坦克往哪走`;
     if (k === 'MT') return t < 94 ? '已鎖定 — 待在斜點場邊，等分身出現' : cyc;
-    if (k === 'H1') { const n = next(PULSE2_T); return n < 0 ? cyc : `到人群正對面 — 熱風第 ${n + 1} 跳：${sec(PULSE2_T[n])} 秒`; }
+    if (k === 'H1') {
+      const st = swState(2), n = next(PULSE2_T), late = n < 0 || PULSE2_T[n] > CYC_T[0];
+      if (st === '?') return `熱風點名倒數 ${sec(86)} 秒 — 看清楚點到誰`;
+      if (st === 'other') return late ? cyc : `跟著人群 — 白魔的熱風第 ${n + 1} 跳：${sec(PULSE2_T[n])} 秒`;
+      return late ? cyc : `到人群正對面 — 熱風第 ${n + 1} 跳：${sec(PULSE2_T[n])} 秒`;
+    }
     const n = next(DROP2_T); return n < 0 ? '回人群 — ' + cyc : `第 ${n + 1} 圈：${sec(DROP2_T[n])} 秒後落下`;
   }
   if (k === 'MT') return t < 41 ? '等待火楔出現…' : t < 49 ? `站位判定倒數 ${sec(49)} 秒` : t < 53.05 ? '判定中：留在 3、4 之間' : t < 55 ? '準備回 1 號位' : t < 60.2 ? '帶人群待在中央 1 號位' : '完成，等待覺醒';
-  if (k === 'H1') { const n = next(PULSE_T); return t < 47 ? '等待點名…' : n < 0 ? '熱風結束，回人群' : `熱風第 ${n + 1} 跳：${sec(PULSE_T[n])} 秒`; }
+  if (k === 'H1') {
+    const st = swState(1), n = next(PULSE_T);
+    if (st === '?') return t < 47 ? '等待點名…（你或白魔）' : `熱風點名倒數 ${sec(49)} 秒 — 看清楚點到誰`;
+    if (st === 'other') return n < 0 ? '白魔的熱風結束' : `留在人群裡 — 白魔的熱風第 ${n + 1} 跳：${sec(PULSE_T[n])} 秒`;
+    return t < 47 ? '等待點名…' : n < 0 ? '熱風結束，回人群' : `熱風第 ${n + 1} 跳：${sec(PULSE_T[n])} 秒`;
+  }
   const n = next(DROP_T), nail = k === 'D3' ? [1, 1, 3, 3] : [2, 2, 4, 4];
   return n < 0 ? (t < 60.2 ? '回 1 號位，別站在圈裡' : '完成，等待覺醒') : `第 ${n + 1} 圈：${sec(DROP_T[n])} 秒後落下 → 蓋 火楔${nail[n]}`;
 }
@@ -965,21 +1218,25 @@ function drawMinimap() {
   mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.font = `800 24px ${FONT}`;
   for (const [ch, col, b] of [['A', '#ff5a5a', 0], ['B', '#ffd23a', 90], ['C', '#4aa8ff', 180], ['D', '#c07aff', 270]]) { const p = polar(18, b), [x, y] = P(p.x, p.z); mg.globalAlpha = 0.6; mg.fillStyle = col; mg.fillText(ch, x, y); } mg.globalAlpha = 1;
   if (mark2.visible) { const [x, y] = P(mark2.position.x, mark2.position.z); mg.globalAlpha = 0.9; mg.fillStyle = '#ffd23a'; mg.fillRect(x - 13, y - 13, 26, 26); mg.globalAlpha = 1; mg.fillStyle = '#3a2a00'; mg.fillText('2', x, y + 1); }
-  if (game.c2 && t >= LOCK_T) { const [x, y] = P(game.c2.tank.x, game.c2.tank.z); mg.beginPath(); mg.arc(x, y, 17, 0, 7); mg.fillStyle = 'rgba(90,184,255,.2)'; mg.fill(); mg.lineWidth = 3; mg.strokeStyle = '#5ab8ff'; mg.stroke(); }
-  const lane = (cl, al) => { mg.save(); mg.beginPath(); mg.arc(c, c, ARENA_R * sc, 0, 7); mg.clip(); mg.fillStyle = `rgba(255,70,40,${al})`; const h = CYC_HALF * sc; if (Math.abs(Math.sin(cl.b * D2R)) > 0.5) mg.fillRect(0, c - h, S, 2 * h); else mg.fillRect(c - h, 0, 2 * h, S); mg.restore(); };
-  for (const cl of view.clones || []) { if (t >= cl.td && t < cl.td + 0.6) lane(cl, 0.6 * (1 - (t - cl.td) / 0.6)); else if (opt.hint && t < cl.td) lane(cl, 0.17); }
+  if (game.c2 && t >= LOCK_T && t < 119) { const [x, y] = P(game.c2.tank.x, game.c2.tank.z); mg.beginPath(); mg.arc(x, y, 17, 0, 7); mg.fillStyle = 'rgba(90,184,255,.2)'; mg.fill(); mg.lineWidth = 3; mg.strokeStyle = '#5ab8ff'; mg.stroke(); }
+  const lane = (b, al, half = CYC_HALF, col = '255,70,40') => { mg.save(); mg.beginPath(); mg.arc(c, c, ARENA_R * sc, 0, 7); mg.clip(); mg.translate(c, c); mg.rotate(b * D2R); mg.fillStyle = `rgba(${col},${al})`; mg.fillRect(-half * sc, -S, 2 * half * sc, 2 * S); mg.restore(); };   // 通過場中央、方位 b 的衝鋒範圍
+  (view.clones || []).forEach((cl, i, all) => { if (t >= cl.td && t < cl.td + 0.6) lane(cl.b, 0.6 * (1 - (t - cl.td) / 0.6)); else if (opt.hint && t < cl.td && (all.length < 4 || i === 0 || t >= all[i - 1].td)) lane(cl.b, 0.17); });
+  { const xf = view.cross, fx = game.crossFx;   // 十字火焰：預告（開提示時）與爆發瞬間
+    if (opt.hint && xf && t < xf.t1) for (const d of [45, -45]) lane(xf.b + d, 0.22, CROSS_HALF, '74,168,255');
+    if (fx && t >= fx.t && t < fx.t + 0.6) for (const d of [45, -45]) lane(fx.b + d, 0.7 * (1 - (t - fx.t) / 0.6), CROSS_HALF, '74,168,255'); }
   if (opt.hint && game.scn && ((t >= 41 && t < P1_END) || t >= 80)) {
     const s = game.scn, k = game.myKey, p2 = t >= P1_END, c2 = game.c2; mg.fillStyle = 'rgba(120,255,200,.22)'; mg.strokeStyle = 'rgba(120,255,200,.9)'; mg.lineWidth = 2;
     if (k === 'MT' && !p2) { const a0 = (s.bis - 25 - 90) * D2R, a1 = (s.bis + 25 - 90) * D2R; mg.beginPath(); mg.arc(c, c, 16.5 * sc, a0, a1); mg.arc(c, c, 6.5 * sc, a1, a0, true); mg.closePath(); mg.fill(); }
-    else for (const p of p2 ? (!c2 || t < LOCK_T ? (k === 'MT' ? [45, 135, 225, 315].map(b => polar(18.4, b)) : []) : k === 'MT' ? [c2.tank] : k === 'H1' ? [c2.heal] : k === 'D3' ? [...c2.d3, c2.join3] : [...c2.d4, c2.join4]) : k === 'H1' ? [s.healSpot] : k === 'D3' ? s.d3 : s.d4) { const [x, y] = P(p.x, p.z); mg.beginPath(); mg.arc(x, y, 7, 0, 7); mg.stroke(); }
+    else for (const p of t >= 119 && game.d4 && s.nb ? [d4Mine().st, d4Mine().end] : k === 'H1' ? [healHint(t)].filter(Boolean).map(h => h[0]) : p2 ? (!c2 || t < LOCK_T ? (k === 'MT' ? [45, 135, 225, 315].map(b => polar(18.4, b)) : []) : k === 'MT' ? [c2.tank] : k === 'D3' ? [...c2.d3, c2.join3] : [...c2.d4, c2.join4]) : k === 'D3' ? s.d3 : s.d4) { const [x, y] = P(p.x, p.z); mg.beginPath(); mg.arc(x, y, 7, 0, 7); mg.stroke(); }
   }
   for (const a of view.aoes) { const [x, y] = P(a.x, a.z), u = clamp((t - a.t0) / (a.t1 - a.t0), 0, 1); mg.beginPath(); mg.arc(x, y, a.r * sc, 0, 7); mg.fillStyle = `rgba(255,110,30,${0.25 + u * 0.3})`; mg.fill(); mg.lineWidth = 2; mg.strokeStyle = '#ffb04a'; mg.stroke(); }
-  if (view.sw) { const h = view.players[view.sw.key], [x, y] = P(h.x, h.z); mg.save(); mg.beginPath(); mg.arc(c, c, ARENA_R * sc, 0, 7); mg.clip(); mg.beginPath(); mg.arc(x, y, SW_R * sc, 0, 7); mg.fillStyle = 'rgba(255,170,60,.10)'; mg.fill(); mg.setLineDash([8, 6]); mg.lineWidth = 2.5; mg.strokeStyle = '#ffc76a'; mg.stroke(); mg.restore(); }
+  for (const w of [view.sw, view.sw2]) { if (!w) continue; const h = view.players[w.key], [x, y] = P(h.x, h.z); mg.save(); mg.beginPath(); mg.arc(c, c, ARENA_R * sc, 0, 7); mg.clip(); mg.beginPath(); mg.arc(x, y, SW_R * sc, 0, 7); mg.fillStyle = 'rgba(255,170,60,.10)'; mg.fill(); mg.setLineDash([8, 6]); mg.lineWidth = 2.5; mg.strokeStyle = '#ffc76a'; mg.stroke(); mg.restore(); }
+  if (view.crush) { const h = view.players[view.crush.key], [x, y] = P(h.x, h.z); mg.beginPath(); mg.arc(x, y, CRUSH_R * sc, 0, 7); mg.fillStyle = 'rgba(255,227,106,.22)'; mg.fill(); mg.lineWidth = 3; mg.strokeStyle = '#ffe36a'; mg.stroke(); }
   view.nails.forEach((n, i) => { if (n.state !== 1 || t < 40.6 || !game.scn) return; const s = game.scn.nails[i], [x, y] = P(s.x, s.z); mg.beginPath(); mg.arc(x, y, 17, 0, 7); mg.fillStyle = n.stacks >= 2 ? '#ffb020' : '#ff6a2a'; mg.fill(); mg.lineWidth = 2; mg.strokeStyle = '#fff'; mg.stroke(); mg.fillStyle = '#fff'; mg.font = `900 20px ${FONT}`; mg.fillText(opt.num ? String(i + 1) : '楔', x, y + 1); for (let j = 0; j < Math.min(n.stacks, 3); j++) { mg.beginPath(); mg.arc(x - 10 + j * 10, y - 23, 4, 0, 7); mg.fillStyle = '#ffe36a'; mg.fill(); } });
   const b = view.boss; if (b.vis) { const [x, y] = P(b.x, b.z); mg.beginPath(); mg.arc(x, y, BOSS_R * sc, 0, 7); mg.fillStyle = 'rgba(200,20,20,.85)'; mg.fill(); mg.lineWidth = 3; mg.strokeStyle = '#ff7a6a'; mg.beginPath(); mg.moveTo(x, y); mg.lineTo(x + Math.sin(b.rot) * (BOSS_R + 1.6) * sc, y + Math.cos(b.rot) * (BOSS_R + 1.6) * sc); mg.stroke(); }
   for (const cl of view.clones || []) {
     if (t < cl.t0 || t > cl.td + 0.7) continue; const u = clamp((t - cl.td) / DASH_DUR, 0, 1), a = polar(21, cl.b), [x, y] = P(a.x * (1 - 2 * u), a.z * (1 - 2 * u));
-    mg.beginPath(); mg.arc(x, y, 15, 0, 7); mg.fillStyle = 'rgba(150,20,20,.95)'; mg.fill(); mg.lineWidth = 2; mg.strokeStyle = '#ffb04a'; mg.stroke(); mg.fillStyle = '#fff'; mg.font = `800 15px ${FONT}`; mg.fillText('分', x, y + 1);
+    mg.beginPath(); mg.arc(x, y, 15, 0, 7); mg.fillStyle = cl.real ? 'rgba(30,90,200,.95)' : 'rgba(150,20,20,.95)'; mg.fill(); mg.lineWidth = 2; mg.strokeStyle = cl.real ? '#8fd0ff' : '#ffb04a'; mg.stroke(); mg.fillStyle = '#fff'; mg.font = `800 15px ${FONT}`; mg.fillText(cl.real ? '本' : '分', x, y + 1);
   }
   if (view.teth) { const a = view.players[view.teth[0]], d = view.players[view.teth[1]]; mg.beginPath(); mg.moveTo(...P(a.x, a.z)); mg.lineTo(...P(d.x, d.z)); mg.lineWidth = 2; mg.strokeStyle = '#ff7ad8'; mg.stroke(); }
   mg.font = `800 15px ${FONT}`;
@@ -991,8 +1248,8 @@ function updHud(dt) {
   countEl.textContent = t < T_BEGIN ? Math.ceil(T_BEGIN - t) : '';
   const lcd = t >= 80 && t < LOCK_T ? `安全點鎖定倒數 ${Math.ceil(LOCK_T - t)}` : ''; if (lockCdEl.textContent !== lcd) lockCdEl.textContent = lcd;
   const c = view.cast; if (c && t < c.t1) { castEl.hidden = false; castNameEl.textContent = c.n; castFillEl.style.width = clamp((t - c.t0) / (c.t1 - c.t0), 0, 1) * 100 + '%'; } else castEl.hidden = true;
-  bossHpEl.style.width = (view.boss.vis ? 100 - clamp((t - 36) / 64, 0, 1) * 30 : 0) + '%'; $('#bossbar').style.opacity = view.boss.vis ? 1 : 0.3;
-  const ph = t >= P1_END ? 2 : 1; if (ph !== objPhase) buildObjective(ph);
+  bossHpEl.style.width = (view.boss.vis ? 100 - clamp((t - 36) / 84, 0, 1) * 38 : 0) + '%'; $('#bossbar').style.opacity = view.boss.vis ? 1 : 0.3;
+  const ph = t >= P4_START ? 4 : t >= P3_START ? 3 : t >= P1_END ? 2 : 1; if (objKey(ph) !== objSig) buildObjective(ph);
   const d = $('#objDyn'); if (d) { const s = objDynText(t); if (d.textContent !== s) d.textContent = s; }
   updParty(dt); drawMinimap();
 }
@@ -1033,7 +1290,7 @@ function updLocal(dt) {
     let f = 0, r = 0;
     if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1; if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) r += 1; if (keys.has('KeyA') || keys.has('ArrowLeft')) r -= 1;
     f -= joy.z; r += joy.x; const m = Math.hypot(f, r);
-    if (m > 0.05) { const s = Math.min(1, m) / m, sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), vx = (-sy * f + cy * r) * s, vz = (-cy * f - sy * r) * s; me.x += vx * SPEED * dt; me.z += vz * SPEED * dt; me.rot = Math.atan2(vx, vz); }
+    if (m > 0.05) { const s = Math.min(1, m) / m, sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), vx = (-sy * f + cy * r) * s, vz = (-cy * f - sy * r) * s; const sp = SPEED * (view.t >= SPRINT_T ? SPRINT : 1); me.x += vx * sp * dt; me.z += vz * sp * dt; me.rot = Math.atan2(vx, vz); }
   }
   const d = Math.hypot(me.x, me.z); if (d > WALL_R) { me.x *= WALL_R / d; me.z *= WALL_R / d; }
 }
@@ -1057,7 +1314,7 @@ const setMsg = s => $('#lobbyMsg').textContent = s || '';
 function broadcast(m) { for (const c of net.conns.values()) if (c.open) try { c.send(m); } catch { } }
 function teardownNet() { try { net.peer?.destroy(); } catch { } net.peer = null; net.conns.clear(); net.hostConn = null; net.code = ''; net.mode = 'solo'; }
 function resetSolo() { const myRole = lobby.members.find(m => m.id === lobby.myId)?.role || 'MT'; lobby.members = [{ id: 'me', name: myName(), role: myRole }]; lobby.myId = 'me'; lobby.hostState = 'lobby'; }
-function pushLobby() { renderLobby(); if (net.mode === 'host') broadcast({ t: 'lobby', members: lobby.members, state: game.active && !game.ended ? 'game' : 'lobby' }); }
+function pushLobby() { renderLobby(); if (net.mode === 'host') broadcast({ t: 'lobby', members: lobby.members, rnd: opt.rnd, state: game.active && !game.ended ? 'game' : 'lobby' }); }
 
 async function hostRoom(tries = 0) {
   setMsg('建立房間中…');
@@ -1104,7 +1361,7 @@ async function joinRoom(code) {
 function lostHost(msg) { if (net.mode !== 'client') return; teardownNet(); resetSolo(); if (game.active) leaveGame(); setMode('solo'); setMsg(msg); }
 function onClientData(d) {
   net.lastRx = performance.now(); if (!d) return;
-  if (d.t === 'lobby') { lobby.members = d.members; lobby.hostState = d.state; renderLobby(); }
+  if (d.t === 'lobby') { lobby.members = d.members; lobby.hostState = d.state; lobby.rnd = !!d.rnd; renderLobby(); }
   else if (d.t === 'full') { setMsg('房間已滿（最多 4 人）'); }
   else if (d.t === 'start') { const k = Object.keys(d.humans).find(k => d.humans[k].id === lobby.myId); if (k) enterGame(d.scn, d.humans, k); }
   else if (d.t === 'snap') { if (game.active) onSnap(d.s); }
@@ -1115,7 +1372,7 @@ function startGame() {
   if (!isHost()) return;
   for (const m of lobby.members) if (!m.role) m.role = PICK.find(r => !lobby.members.some(x => x.role === r));
   const humans = {}; for (const m of lobby.members) if (m.role) humans[m.role] = { id: m.id, name: m.name || '玩家' };
-  const scn = makeScenario(), myKey = lobby.members.find(m => m.id === lobby.myId).role;
+  const scn = makeScenario(opt.rnd), myKey = lobby.members.find(m => m.id === lobby.myId).role;
   enterGame(scn, humans, myKey); sim = new Sim(scn, { ...humans }, emitEvent);
   if (net.mode === 'host') { broadcast({ t: 'start', scn, humans }); pushLobby(); }
 }
@@ -1165,6 +1422,7 @@ function renderLobby() {
     el.appendChild(b);
   }
   $('#code').textContent = net.mode === 'host' ? net.code : '-----';
+  { const rb = $('#optRnd'), cl = net.mode === 'client'; rb.disabled = cl; rb.checked = cl ? !!lobby.rnd : opt.rnd; rb.parentElement.style.opacity = cl ? 0.6 : 1; }   // 隨機熱風：連線時由房主決定，加入者只能看
   const sb = $('#startBtn'), client = net.mode === 'client', waitingHost = uiMode === 'host' && net.mode !== 'host';
   sb.disabled = client || waitingHost || uiMode === 'join'; sb.textContent = client ? (lobby.hostState === 'game' ? '遊戲進行中，等待下一場…' : '等待房主開始…') : uiMode === 'join' ? '請先加入房間' : net.mode === 'host' ? '開始（全員）' : '開始練習';
   $('#members').textContent = net.mode === 'solo' ? '' : `房間人數 ${lobby.members.length}/4：` + lobby.members.map(m => m.name || '玩家').join('、');
@@ -1174,6 +1432,7 @@ document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMod
 $('#startBtn').onclick = startGame; $('#again').onclick = startGame; $('#toLobby').onclick = quit; $('#bQuit').onclick = quit;
 $('#joinBtn').onclick = () => joinRoom($('#joinCode').value); $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('#joinCode').value); });
 $('#copy').onclick = () => { navigator.clipboard?.writeText(net.code).then(() => setMsg('已複製房號 ' + net.code), () => { }); };
+$('#optRnd').onchange = e => { if (net.mode === 'client') return; opt.rnd = e.target.checked; pushLobby(); };
 $('#optNum').onchange = e => { opt.num = e.target.checked; syncOptButtons(); }; $('#optHint').onchange = e => { opt.hint = e.target.checked; syncOptButtons(); };
 $('#bNum').onclick = () => { opt.num = !opt.num; syncOptButtons(); }; $('#bHint').onclick = () => { opt.hint = !opt.hint; syncOptButtons(); }; $('#bTop').onclick = toggleTop;
 const nmEl = $('#nm'); try { nmEl.value = localStorage.getItem('ifritName') || ''; } catch { }
@@ -1195,7 +1454,7 @@ function frame(now) {
     syncScene(dt, time); updHud(dt);
   } else castAmt = lerp(castAmt, 0, Math.min(1, dt * 3));
   ifrit.update(time, dt, castAmt, game.active ? view.boss.vis : 1, game.active && view.boss.aw);
-  cloneModels.forEach(m => m.update(time, dt, game.active ? (m.dash || 0) : 0, game.active && m.vis, 0));
+  cloneModels.forEach(m => m.update(time, dt, game.active ? (m.dash || 0) : 0, game.active && m.vis, game.active && m.awk));
   for (let i = 0; i < EN; i++) { ePos[i * 3 + 1] += eSpd[i] * dt; ePos[i * 3] += Math.sin(time + i) * dt * 0.3; if (ePos[i * 3 + 1] > 24) ePos[i * 3 + 1] = -4; } eGeo.attributes.position.needsUpdate = true;
   for (const f of flashLights) { if (f.t > 0) { f.t -= dt; f.l.intensity = f.i * Math.max(0, f.t / f.d); } else f.l.intensity = 0; }
   updParticles(dt); updFx(dt); updCamera(dt, time);
@@ -1204,7 +1463,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // 測試用掛鉤
-window.__sim = { Sim, makeScenario, inTankZone, fx: { cyc: b => { lastFrameAt = performance.now(); fxCyclone(b); }, hell: () => { lastFrameAt = performance.now(); fxHellfire(); } }, get sim() { return sim; }, snaps, game, view, me, net, lobby, cam, opt, startGame, setMode, joinRoom };
+window.__sim = { Sim, makeScenario, inTankZone, healHint, hintHeal, hint4, d4plan, d4pt, laneDist, cloneModels, fx: { cyc: b => { lastFrameAt = performance.now(); fxCyclone(b); }, hell: () => { lastFrameAt = performance.now(); fxHellfire(); } }, get sim() { return sim; }, snaps, game, view, me, net, lobby, cam, opt, startGame, setMode, joinRoom };
 </script>
 </body>
 </html>
